@@ -1,0 +1,7 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"app_name": "readykit",
+	"app_tagline": "Preparedness inventory and inspections",
+	"welcome_title": "Welcome to readykit",
+	"welcome_body": "Track gear, batches and expiries, kits, recurring inspections and restock — on your own server."
+}

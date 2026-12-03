@@ -1,0 +1,48 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: readykit
+          POSTGRES_PASSWORD: readykit
+          POSTGRES_DB: readykit
+        ports: ['55432:5432']
+        options: >-
+          --health-cmd "pg_isready -U readykit" --health-interval 2s --health-retries 30
+      s3:
+        image: rustfs/rustfs:1.0.7
+        env:
+          RUSTFS_ACCESS_KEY: readykit
+          RUSTFS_SECRET_KEY: readykit-secret
+        ports: ['59000:9000']
+    env:
+      TEST_SERVICES: external
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run lint
+      - name: unit + integration (${{ matrix.db }})
+        run: npx vitest run --coverage --project unit --project int-${{ matrix.db }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: e2e (${{ matrix.db }})
+        run: npx playwright test
+        env:
+          E2E_DB: ${{ matrix.db }}

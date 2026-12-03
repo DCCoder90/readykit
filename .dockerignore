@@ -1,0 +1,13 @@
+.git
+node_modules
+build
+.svelte-kit
+src/lib/paraglide
+data
+coverage
+playwright-report
+test-results
+tests/e2e/.data
+docs
+*.md
+!README.md

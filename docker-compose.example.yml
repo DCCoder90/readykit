@@ -1,0 +1,37 @@
+# Example: readykit with PostgreSQL. For the simplest setup (SQLite + local files) you only need:
+#   docker run -d -p 3000:3000 -v readykit-data:/data readykit
+services:
+  readykit:
+    image: readykit:latest # or your registry/readykit:<version>
+    restart: unless-stopped
+    ports: ['3000:3000']
+    environment:
+      APP_URL: https://readykit.example.com # public URL (HTTPS is required for the offline PWA)
+      DATABASE_URL: postgres://readykit:change-me@db:5432/readykit
+      # Optional S3-compatible file storage (default: local files under /data/files)
+      # STORAGE_DRIVER: s3
+      # STORAGE_S3_ENDPOINT: https://s3.example.com
+      # STORAGE_S3_BUCKET: readykit
+      # STORAGE_S3_ACCESS_KEY_ID: ...
+      # STORAGE_S3_SECRET_ACCESS_KEY: ...
+    volumes:
+      - readykit-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: readykit
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: readykit
+    volumes:
+      - readykit-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U readykit']
+      interval: 5s
+      retries: 20
+volumes:
+  readykit-data:
+  readykit-db:

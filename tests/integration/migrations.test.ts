@@ -1,0 +1,153 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from 'kysely';
+import { createTestDatabase, type TestDatabase } from '../helpers/db';
+import { migrateToLatest } from '#lib/server/db/kysely.ts';
+import { UNIT_SEED } from '#lib/server/db/units-seed.ts';
+import { testDbKind } from '../services';
+
+const TABLES = [
+	'users',
+	'sessions',
+	'accounts',
+	'verifications',
+	'instance_settings',
+	'collections',
+	'memberships',
+	'locations',
+	'categories',
+	'tags',
+	'item_tags',
+	'items',
+	'batches',
+	'kit_templates',
+	'kit_template_lines',
+	'inspection_points',
+	'inspections',
+	'usage',
+	'item_barcodes',
+	'units',
+	'groups',
+	'group_members',
+	'attachments',
+	'shopping_list',
+	'history',
+	'notifiers',
+	'api_tokens',
+	'search_documents'
+];
+
+describe(`migrations on ${testDbKind()}`, () => {
+	let t: TestDatabase;
+	beforeAll(async () => {
+		t = await createTestDatabase();
+	});
+	afterAll(async () => t.destroy());
+
+	it('uses the dialect under test', () => {
+		expect(t.dialect).toBe(testDbKind());
+	});
+
+	it('creates every table of the v1 data model', async () => {
+		const tables = (await t.db.introspection.getTables()).map((x) => x.name);
+		for (const name of TABLES) expect(tables).toContain(name);
+	});
+
+	it('seeds the unit table', async () => {
+		const units = await t.db.selectFrom('units').selectAll().orderBy('code').execute();
+		expect(units).toHaveLength(UNIT_SEED.length);
+		const gal = units.find((u) => u.code === 'gal');
+		expect(gal?.to_base).toBeCloseTo(3785.411784, 6);
+		expect(typeof gal?.to_base).toBe('number');
+	});
+
+	it('is idempotent', async () => {
+		await migrateToLatest(t.db);
+		const n = await t.db
+			.selectFrom('units')
+			.select(sql<number>`count(*)`.as('n'))
+			.executeTakeFirstOrThrow();
+		expect(n.n).toBe(UNIT_SEED.length);
+	});
+
+	it('round-trips portable types (text dates, integer booleans, double decimals)', async () => {
+		const now = '2026-12-03T12:00:00.000Z';
+		await t.db
+			.insertInto('collections')
+			.values({
+				id: 'c1',
+				name: 'Home',
+				timezone: 'America/Chicago',
+				default_unit_system: 'imperial',
+				digest_time: '07:00',
+				digest_days: 14,
+				created_at: now,
+				updated_at: now
+			})
+			.execute();
+		await t.db
+			.insertInto('locations')
+			.values({
+				id: 'l1',
+				collection_id: 'c1',
+				name: 'Garage',
+				kind: 'room',
+				label_slug: 'abc123',
+				created_at: now,
+				updated_at: now
+			})
+			.execute();
+		await t.db
+			.insertInto('items')
+			.values({
+				id: 'i1',
+				collection_id: 'c1',
+				name: 'Water',
+				location_id: 'l1',
+				unit: 'bottle',
+				size_amount: 0.5,
+				size_unit: 'L',
+				tracking: 'simple',
+				quantity: 2.75,
+				status: 'active',
+				restock_flag: 1,
+				needs_first_test: 0,
+				is_kit: 0,
+				created_at: now,
+				updated_at: now
+			})
+			.execute();
+		const item = await t.db
+			.selectFrom('items')
+			.selectAll()
+			.where('id', '=', 'i1')
+			.executeTakeFirstOrThrow();
+		expect(item.quantity).toBe(2.75);
+		expect(item.size_amount).toBe(0.5);
+		expect(item.restock_flag).toBe(1);
+		expect(item.created_at).toBe(now);
+		expect(item.deleted_at).toBeNull();
+	});
+
+	it('enforces foreign keys', async () => {
+		const now = '2026-12-03T12:00:00.000Z';
+		await expect(
+			t.db
+				.insertInto('items')
+				.values({
+					id: 'i2',
+					collection_id: 'nope',
+					name: 'x',
+					unit: 'ea',
+					tracking: 'simple',
+					quantity: 0,
+					status: 'active',
+					restock_flag: 0,
+					needs_first_test: 0,
+					is_kit: 0,
+					created_at: now,
+					updated_at: now
+				})
+				.execute()
+		).rejects.toThrow();
+	});
+});

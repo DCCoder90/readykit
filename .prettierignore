@@ -1,0 +1,10 @@
+package-lock.json
+/static/
+/build/
+/coverage/
+/data/
+/src/lib/paraglide/
+/test-results/
+/playwright-report/
+/tests/fixtures/
+messages/
