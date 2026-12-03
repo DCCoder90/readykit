@@ -12,6 +12,7 @@
 	<h1>{m.nav_more()}</h1>
 	<h2>{m.more_collection({ name: data.collection.name })}</h2>
 	<ul class="list">
+		<li><a class="rowlink" href="{base}/groups">{m.groups_title()}</a></li>
 		<li><a class="rowlink" href="{base}/templates">{m.templates_title()}</a></li>
 		<li><a class="rowlink" href="{base}/taxonomy">{m.taxonomy_title()}</a></li>
 		<li><a class="rowlink" href="{base}/history">{m.history_title()}</a></li>

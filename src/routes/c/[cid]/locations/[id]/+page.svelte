@@ -34,6 +34,19 @@
 	<p class="small muted">{m.location_label({ slug: data.location.label_slug })}</p>
 	<FormError error={form?.error} />
 
+	{#if data.totals.length}
+		<section aria-labelledby="h-totals">
+			<h2 id="h-totals">{m.location_totals()}</h2>
+			<p class="small muted">{m.location_totals_hint()}</p>
+			<ul class="chips" data-testid="location-totals">
+				{#each data.totals as t (t.unit)}<li class="badge">
+						{fmtNumber(t.amount)}
+						{t.unit}
+					</li>{/each}
+			</ul>
+		</section>
+	{/if}
+
 	<h2>{m.location_sublocations()}</h2>
 	{#if data.children.length}
 		<ul class="list">

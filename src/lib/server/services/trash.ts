@@ -20,7 +20,8 @@ export type TrashType =
 	| 'category'
 	| 'tag'
 	| 'inspection_point'
-	| 'kit_template';
+	| 'kit_template'
+	| 'group';
 export const TRASH_TYPES: TrashType[] = [
 	'item',
 	'location',
@@ -29,7 +30,8 @@ export const TRASH_TYPES: TrashType[] = [
 	'category',
 	'tag',
 	'inspection_point',
-	'kit_template'
+	'kit_template',
+	'group'
 ];
 
 export interface TrashEntry {
@@ -188,6 +190,21 @@ export async function listTrash(svc: Svc, access: Access): Promise<TrashEntry[]>
 			context: null,
 			contents: 0
 		});
+	const groups = await svc.db
+		.selectFrom('groups')
+		.select(['id', 'name', 'deleted_at'])
+		.where('collection_id', '=', c)
+		.where('deleted_at', 'is not', null)
+		.execute();
+	for (const g of groups)
+		out.push({
+			type: 'group',
+			id: g.id,
+			name: g.name,
+			deleted_at: g.deleted_at as string,
+			context: null,
+			contents: 0
+		});
 	return out.sort((a, b) => b.deleted_at.localeCompare(a.deleted_at));
 }
 
@@ -198,7 +215,8 @@ type SimpleTable =
 	| 'categories'
 	| 'tags'
 	| 'inspection_points'
-	| 'kit_templates';
+	| 'kit_templates'
+	| 'groups';
 const TABLE: Record<Exclude<TrashType, 'item'>, SimpleTable> = {
 	location: 'locations',
 	batch: 'batches',
@@ -206,7 +224,8 @@ const TABLE: Record<Exclude<TrashType, 'item'>, SimpleTable> = {
 	category: 'categories',
 	tag: 'tags',
 	inspection_point: 'inspection_points',
-	kit_template: 'kit_templates'
+	kit_template: 'kit_templates',
+	group: 'groups'
 };
 
 async function trashed(svc: Svc, access: Access, table: SimpleTable, id: string) {
@@ -431,6 +450,9 @@ export async function purgeFromTrash(
 			k = await purgeAttachmentsOf(s.db, inspIds);
 			if (inspIds.length) await s.db.deleteFrom('inspections').where('id', 'in', inspIds).execute();
 			await s.db.deleteFrom('inspection_points').where('id', '=', id).execute();
+		} else if (type === 'group') {
+			await s.db.deleteFrom('group_members').where('group_id', '=', id).execute();
+			await s.db.deleteFrom('groups').where('id', '=', id).execute();
 		} else if (type === 'kit_template') {
 			await s.db
 				.updateTable('items')

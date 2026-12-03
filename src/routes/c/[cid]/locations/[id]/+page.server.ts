@@ -6,6 +6,7 @@ import {
 	locationPath
 } from '#lib/server/services/locations.ts';
 import { listItems } from '#lib/server/services/items.ts';
+import { locationTotals } from '#lib/server/services/groups.ts';
 import { listAttachments, primaryPhotos } from '#lib/server/services/attachments.ts';
 import { act, collectionAccess, guard } from '#lib/server/web.ts';
 import { attachmentActions } from '#lib/server/actions.ts';
@@ -22,6 +23,7 @@ export const load: PageServerLoad = async (event) => {
 		location,
 		path: await locationPath(svc, access, id),
 		children,
+		totals: await locationTotals(svc, access, id),
 		items,
 		photos: Object.fromEntries(await primaryPhotos(svc, access, [id, ...items.map((i) => i.id)])),
 		attachments: await listAttachments(svc, access, 'location', id)

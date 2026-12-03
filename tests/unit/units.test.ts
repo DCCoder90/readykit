@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	convert,
+	countableAmount,
+	fromBase,
+	sumByUnit,
 	dimensionOf,
 	findUnit,
 	itemAmount,
@@ -72,5 +75,61 @@ describe('metric / imperial display', () => {
 		expect(toSystem(2000, 'kcal', 'imperial')).toEqual({ amount: 2000, unit: 'kcal' });
 		expect(toSystem(100, 'Wh', 'imperial')).toEqual({ amount: 100, unit: 'Wh' });
 		expect(toSystem(4, 'ea', 'metric')).toEqual({ amount: 4, unit: 'ea' });
+	});
+});
+
+describe('totals by unit', () => {
+	const item = (
+		quantity: number,
+		unit: string,
+		size_amount: number | null = null,
+		size_unit: string | null = null
+	) => ({
+		quantity,
+		unit,
+		size_amount,
+		size_unit
+	});
+
+	it('shows a base amount at a readable magnitude in each system', () => {
+		expect(fromBase(500, 'volume', 'metric')).toEqual({ amount: 500, unit: 'mL' });
+		expect(fromBase(2500, 'volume', 'metric')).toEqual({ amount: 2.5, unit: 'L' });
+		expect(fromBase(3785.411784, 'volume', 'imperial')).toEqual({ amount: 1, unit: 'gal' });
+		expect(fromBase(453.59237, 'mass', 'imperial')).toEqual({ amount: 1, unit: 'lb' });
+		expect(fromBase(12, 'count', 'imperial')).toEqual({ amount: 12, unit: 'ea' });
+	});
+
+	it('counts a known counting unit; refuses unknown sizes', () => {
+		expect(countableAmount(item(12, 'ea'))).toEqual({ amount: 12, unit: 'ea', dimension: 'count' });
+		expect(countableAmount(item(3, 'box'))).toBeUndefined();
+		expect(countableAmount(item(3, 'ea', 2, 'buckets'))).toBeUndefined();
+		expect(countableAmount(item(2, 'ea', 1, 'gal'))).toEqual({
+			amount: 2,
+			unit: 'gal',
+			dimension: 'volume'
+		});
+	});
+
+	it('adds per dimension, keeps unknown counting units apart, drops zeros', () => {
+		expect(
+			sumByUnit(
+				[
+					item(1, 'gal'),
+					item(2, 'ea', 0.5, 'L'),
+					item(3, 'box'),
+					item(2, 'Box'),
+					item(0, 'roll'),
+					item(5, 'kg'),
+					item(4, 'ea')
+				],
+				'metric'
+			)
+		).toEqual([
+			{ amount: 4.785412, unit: 'L' },
+			{ amount: 5, unit: 'kg' },
+			{ amount: 4, unit: 'ea' },
+			{ amount: 5, unit: 'box' }
+		]);
+		expect(sumByUnit([], 'metric')).toEqual([]);
 	});
 });

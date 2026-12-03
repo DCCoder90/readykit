@@ -142,3 +142,34 @@ Postgres with the lock removed. Kit status is computed on read (`kits.ts`), one 
 fine at household scale.
 
 Test counts updated after that fix: int-sqlite 104 · int-postgres 104.
+
+## Phase 5 — Groups ✅
+
+Checklist (PLAN.md › Phases 5, Rules › Groups / Location rollups, Screens 1, 2, 7):
+
+| Requirement                                                                             | Where                                                                 | Tested by                                                                              |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Group total = Σ member amount converted to `display_unit`, shown in the viewer's system | `services/groups.ts` `groupTotals`, `units.ts`                        | `integration/groups.test.ts` › manual group: totals across units…; e2e `groups.e2e.ts` |
+| Different dimension / no size listed separately, never mis-added                        | `groups.ts` (`excluded`)                                              | `groups.test.ts` › members with another dimension or no size…; e2e                     |
+| Target → progress; daily need → days of supply                                          | `groups.ts`, `GroupTile.svelte`, `groups/[gid]`                       | `groups.test.ts`; e2e (49% of 40 L, 4.8 days)                                          |
+| Manual and rule membership                                                              | `groups.ts` `addGroupMember`/`removeGroupMember`, rule via `match.ts` | `groups.test.ts` › rule groups…; e2e › rule groups follow the rule                     |
+| Groups stay separate (no roll-up into each other)                                       | by construction (D-47)                                                | —                                                                                      |
+| Unit conversion                                                                         | `units.ts` `fromBase`, `countableAmount`, `sumByUnit`                 | `unit/units.test.ts` › totals by unit                                                  |
+| Location page subtree totals by unit                                                    | `groups.ts` `locationTotals`, `locations/[id]`                        | `groups.test.ts` › location rollups; e2e (19.57 L / 4 ea; 5.17 gal imperial)           |
+| Dashboard pinned group tiles                                                            | `services/dashboard.ts` `groups`, `+page.svelte`                      | `groups.test.ts` › pinned groups appear on the dashboard; e2e                          |
+| Groups in trash (restore/purge)                                                         | `services/trash.ts`                                                   | `groups.test.ts` › trash: restore and purge                                            |
+| Roles                                                                                   | `assertWrite` in all group writes                                     | `groups.test.ts` › … viewers read only                                                 |
+
+Deviations: none from the plan; D-47 records that group-of-groups roll-up is not built (no data-model field).
+New decisions D-44…D-49.
+
+Test counts (phase 5): unit 38 · int-sqlite 112 · int-postgres 112 · e2e 21 × 2 DBs (incl. setup).
+
+Gate: check 0/0; lint clean; vitest both DBs green; Playwright both DBs green. (Docker Desktop restarted
+itself once during the run — engine returned HTTP 500 — and the gate was re-run after it came back.)
+
+Coverage (lines): services 95.1% (SQLite run), 95.3% (Postgres run).
+
+Self-review: `groups.ts` computes totals on read (one query set per group; household scale).
+`removeGroupMember` on a non-member → `not_found`. Rule groups validate tag/category ids on save
+(`validate()`); a later-trashed tag keeps matching by id until purged, same as kit templates.

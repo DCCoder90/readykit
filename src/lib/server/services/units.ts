@@ -131,3 +131,76 @@ export function displayIn(amount: number, unit: string, displayUnit: string, sys
 	if (inDisplay === undefined) return undefined;
 	return toSystem(inDisplay, displayUnit, system);
 }
+
+const BASE_UNIT: Record<Dimension, string> = {
+	volume: 'mL',
+	mass: 'g',
+	length: 'm',
+	energy: 'J',
+	count: 'ea'
+};
+
+/** A base-unit amount shown at a readable magnitude in the viewer's system. */
+export function fromBase(
+	base: number,
+	dimension: Dimension,
+	system: UnitSystem
+): { amount: number; unit: string } {
+	const ladder = LADDERS[system][dimension];
+	if (!ladder) return { amount: roundQty(base), unit: BASE_UNIT[dimension] };
+	const target =
+		ladder.find(([, below]) => Math.abs(base) < below)?.[0] ?? ladder[ladder.length - 1][0];
+	return { amount: convert(base, BASE_UNIT[dimension], target) ?? base, unit: target };
+}
+
+/**
+ * Like itemAmount, but also accepts a known counting unit ("12 ea") as an amount in the count
+ * dimension. Used by groups and location totals.
+ */
+export function countableAmount(item: {
+	quantity: number;
+	unit: string;
+	size_amount: number | null;
+	size_unit: string | null;
+}): { amount: number; unit: string; dimension: Dimension } | undefined {
+	const a = itemAmount(item);
+	if (a) return a;
+	if (item.size_amount !== null && item.size_unit) return undefined;
+	const u = findUnit(item.unit);
+	if (u && u.dimension === 'count')
+		return { amount: roundQty(item.quantity), unit: u.code, dimension: 'count' };
+	return undefined;
+}
+
+const DIMENSION_ORDER: Dimension[] = ['volume', 'mass', 'length', 'energy', 'count'];
+
+/**
+ * Totals "by unit" for a list of items: measurable amounts are added per dimension and shown in the
+ * viewer's system; anything else is added per counting unit as typed ("box", "roll").
+ */
+export function sumByUnit(
+	items: { quantity: number; unit: string; size_amount: number | null; size_unit: string | null }[],
+	system: UnitSystem
+): { amount: number; unit: string }[] {
+	const byDim = new Map<Dimension, number>();
+	const byUnit = new Map<string, { amount: number; unit: string }>();
+	for (const i of items) {
+		const a = countableAmount(i);
+		if (a) {
+			byDim.set(a.dimension, (byDim.get(a.dimension) ?? 0) + (toBase(a.amount, a.unit) ?? 0));
+		} else {
+			const key = i.unit.trim().toLowerCase();
+			const cur = byUnit.get(key) ?? { amount: 0, unit: i.unit.trim() };
+			byUnit.set(key, { amount: roundQty(cur.amount + i.quantity), unit: cur.unit });
+		}
+	}
+	const out: { amount: number; unit: string }[] = [];
+	for (const d of DIMENSION_ORDER) {
+		const base = byDim.get(d);
+		if (base !== undefined && base !== 0) out.push(fromBase(base, d, system));
+	}
+	for (const v of [...byUnit.values()].sort((a, b) => a.unit.localeCompare(b.unit))) {
+		if (v.amount !== 0) out.push(v);
+	}
+	return out;
+}

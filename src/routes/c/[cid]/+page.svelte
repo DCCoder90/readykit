@@ -2,6 +2,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { fmtDate, fmtNumber } from '#lib/format.ts';
 	import { kitStateClass, kitStateText } from '#lib/labels.ts';
+	import GroupTile from '#lib/components/GroupTile.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -32,6 +33,24 @@
 			<a class="btn primary" href="{base}/items/new">{m.item_add()}</a>
 			<a class="btn" href="{base}/locations/new">{m.location_add()}</a>
 		</div>
+	{/if}
+
+	{#if d.groups.length}
+		<section aria-labelledby="h-groups" data-testid="dash-groups">
+			<h2 id="h-groups" class="visually-hidden">{m.groups_title()}</h2>
+			<div class="tiles">
+				{#each d.groups as g (g.id)}
+					<GroupTile
+						href="{base}/groups/{g.id}"
+						name={g.name}
+						total={g.total}
+						target={g.target}
+						progress={g.progress}
+						days={g.days_of_supply}
+					/>
+				{/each}
+			</div>
+		</section>
 	{/if}
 
 	{#if empty}<p class="empty" data-testid="all-clear">{m.dash_all_clear()}</p>{/if}

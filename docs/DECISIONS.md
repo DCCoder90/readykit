@@ -152,3 +152,21 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   a separate manual row (reason `rotation`, quantity = amount used), linked to the item. Marking an auto
   row bought does not change stock; stock changes come from adding batches/quantity.
 - **D-43 · Bottom navigation** gets a Shopping tab; kit templates live under "More".
+- **D-44 · Group amounts.** A member's amount is quantity × size, or the quantity itself when the
+  counting unit is measurable ("3 gal") or a known count unit ("12 ea"). It is converted to the group's
+  `display_unit`; the total, target and member amounts are then shown in the viewer's system (a metric
+  viewer sees a gallon group in litres). Target and daily need are entered in the display unit.
+  Days of supply = total ÷ daily need (shown rounded down to 0.1 day); progress may exceed 100%.
+- **D-45 · Not counted.** Members whose amount cannot be converted are listed under "Not counted" with
+  a reason: _no size set_ (plain count or unknown size unit) or _measured differently_ (another dimension).
+  They are never added. Trashed and retired members drop out of totals; batched members count all live
+  batches (expired stock is still stock — the expiry lists flag it).
+- **D-46 · Rule groups** reuse the kit-template match rule (D-38) over the whole collection; kits
+  themselves are never members (their contents are). Members of a rule group cannot be added by hand.
+- **D-47 · Groups never contain groups.** The plan's data model has no group-to-group link, so the
+  "explicitly made so" roll-up is not built; each group is independent (drinking / cooking / cleaning
+  water stay separate). Recorded as a known gap, not a deferred feature.
+- **D-48 · Location rollups** add everything in the location's subtree (kit contents included, kits and
+  retired items not) per dimension, shown in the viewer's system at a readable magnitude; items in
+  unknown counting units ("box") are added per unit as typed. Zero totals are hidden.
+- **D-49 · Navigation.** Groups live under "More" and as pinned tiles at the top of the dashboard.

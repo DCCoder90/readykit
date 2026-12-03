@@ -9,6 +9,7 @@ import { addDays } from './time.ts';
 import { todayIn } from './time.ts';
 import { dueState, type DueState } from './due.ts';
 import { allKitStatuses, type KitState } from './kits.ts';
+import { allGroupTotals, type GroupTotals } from './groups.ts';
 
 export interface DueRow {
 	point_id: string;
@@ -50,6 +51,11 @@ export interface Dashboard {
 	needsFirstTest: { id: string; name: string }[];
 	/** kits whose status is not ok, worst first */
 	kits: { id: string; name: string; status: KitState }[];
+	/** pinned groups with their totals */
+	groups: (Pick<GroupTotals, 'total' | 'target' | 'progress' | 'days_of_supply'> & {
+		id: string;
+		name: string;
+	})[];
 }
 
 const KIT_ORDER: Record<KitState, number> = { expired: 0, incomplete: 1, due: 2, ok: 3 };
@@ -192,6 +198,14 @@ export async function dashboard(svc: Svc, access: Access): Promise<Dashboard> {
 			.map((i) => ({ id: i.id, name: i.name })),
 		kits: (await allKitStatuses(svc, access))
 			.filter((k) => k.status !== 'ok')
-			.sort((a, b) => KIT_ORDER[a.status] - KIT_ORDER[b.status] || a.name.localeCompare(b.name))
+			.sort((a, b) => KIT_ORDER[a.status] - KIT_ORDER[b.status] || a.name.localeCompare(b.name)),
+		groups: (await allGroupTotals(svc, access, { pinnedOnly: true })).map((t) => ({
+			id: t.group.id,
+			name: t.group.name,
+			total: t.total,
+			target: t.target,
+			progress: t.progress,
+			days_of_supply: t.days_of_supply
+		}))
 	};
 }
