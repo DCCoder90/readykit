@@ -214,4 +214,21 @@ describe('Use / rotate', () => {
 		await useItem(ctx.svc, editor, item.id, { reason: 'trip', quantity: '1' });
 		expect((await getItem(ctx.svc, access, item.id)).quantity).toBe(2);
 	});
+
+	it('"add replacement" does not duplicate an auto row for the same item', async () => {
+		const item = await createItem(ctx.svc, access, {
+			name: 'Rice bag',
+			quantity: '6',
+			min_quantity: '6'
+		});
+		await useItem(ctx.svc, access, item.id, {
+			reason: 'rotation',
+			quantity: '2',
+			add_to_shopping: '1'
+		});
+		const rows = (await listShopping(ctx.svc, access, { status: 'open' })).filter(
+			(r) => r.item_id === item.id
+		);
+		expect(rows).toMatchObject([{ source: 'auto', reason: 'below_min', quantity: 2 }]);
+	});
 });

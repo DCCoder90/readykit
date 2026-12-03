@@ -173,3 +173,48 @@ Coverage (lines): services 95.1% (SQLite run), 95.3% (Postgres run).
 Self-review: `groups.ts` computes totals on read (one query set per group; household scale).
 `removeGroupMember` on a non-member → `not_found`. Rule groups validate tag/category ids on save
 (`validate()`); a later-trashed tag keeps matching by id until purged, same as kit templates.
+
+## Phase 6 — PWA offline ✅
+
+Checklist (PLAN.md › Phases 6, Offline (PWA), Verification "kill the server…"):
+
+| Requirement                                                                                                            | Where                                                                       | Tested by                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Service worker caches the app shell                                                                                    | `src/service-worker/index.ts` (immutable + static + prerendered `/offline`) | e2e `offline.e2e.ts` › the installed app keeps browsing… (server process killed)                     |
+| IndexedDB read-only snapshot of the user's collections (locations, items, batches, kits, points/due, groups, shopping) | `services/snapshot.ts`, `GET /api/snapshot`, `src/lib/offline/client.ts`    | `integration/snapshot.test.ts` (both DBs); e2e                                                       |
+| Refreshed on load / reconnect; snapshot age shown                                                                      | `routes/+layout.svelte` `sync()`, offline banner "Data as of …"             | e2e (`data-snapshot`, `snapshot-age`)                                                                |
+| Offline attachments (`available_offline`) cached as files + storage indicator                                          | `client.ts` `syncFiles`, worker `offlineFile`, `OfflineStatus.svelte`       | e2e (offline file 200, online-only file 503, "1 offline files")                                      |
+| Offline UI: browse, client-side search, kits/checklists                                                                | `routes/offline/+page.svelte`, `src/lib/offline/model.ts`                   | `unit/offline-model.test.ts`; e2e (item, kit ✓/✗, inspection checklist, location, search, start URL) |
+| Every edit control disabled + "offline — read only" banner; no queued edits                                            | `+layout.svelte` `setEditsDisabled`, submit guard                           | e2e › while the browser is offline, edit controls are disabled…                                      |
+| Client-side navigation when the server dies falls back to the offline view                                             | SvelteKit native fallback → worker redirect                                 | e2e (tap "Items" after the kill)                                                                     |
+| Sign-out removes the offline copy                                                                                      | `+layout.svelte` → `clearOffline()`                                         | e2e › signing out removes the offline copy                                                           |
+| Install docs + iOS eviction note                                                                                       | `OfflineStatus.svelte` hint; README (written with the final docs)           | —                                                                                                    |
+| Manifest + icons                                                                                                       | `static/manifest.webmanifest`, `static/icons/*`, `scripts/make-icons.js`    | build output                                                                                         |
+
+Deviations: none from the plan. New decisions D-50…D-62 (D-58…D-62 from the code review).
+
+Test counts (phase 6): unit 44 · int-sqlite 118 · int-postgres 118 · e2e 24 × 2 DBs (incl. setup).
+
+Gate: check 0/0 (incl. `tsc` for the service worker); lint clean; vitest both DBs green; Playwright both
+DBs green.
+
+Coverage (lines): services 95.5% (SQLite run), 95.6% (Postgres run).
+
+Code review (`/code-review` medium, on all changes since phase 3: phases 4–6) — 10 findings:
+
+| Finding                                                                                                                | Outcome                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Template editor: a select with no matching option drops out of the form and shifts later lines' tags/categories        | fixed: per-line field names (`template-form.ts`), removed tag/category shown as an option; `unit/forms.test.ts`  |
+| `sync()` could stay "running" forever if the dynamic import failed (no try/finally) → no refresh, no clear on sign-out | fixed (`+layout.svelte` try/finally)                                                                             |
+| Dismissed/bought auto shopping rows reappeared on the next stock hook                                                  | fixed (D-58); `shopping.test.ts` › a bought or dismissed auto row stays closed…; e2e use.e2e (edit after Bought) |
+| Trashed tags/categories still matched in kits/rule groups, then stopped after purge; inconsistent with validation      | fixed (D-60, shared `matchables()`); tests in `kits.test.ts` and `groups.test.ts`                                |
+| "Add replacement" duplicated an auto row for the same item                                                             | fixed (D-59); `usage.test.ts` › "add replacement" does not duplicate…; e2e updated                               |
+| Retired/trashed manual group members invisible and re-offered as candidates                                            | fixed (D-61); `groups.test.ts` asserts the "inactive" listing and removal                                        |
+| One failed offline file download aborted the rest; a redirect (login page) could be cached as a file                   | fixed (`client.ts` per-file try/catch, `!r.redirected`)                                                          |
+| Snapshot rebuilt on every client-side navigation                                                                       | fixed (D-62 throttle)                                                                                            |
+| Snapshot included offline files of trashed owners                                                                      | fixed (`snapshot.ts` live-owner filter); `snapshot.test.ts`                                                      |
+| Manual shopping row could link a trashed item                                                                          | fixed (`shopping.ts`); `shopping.test.ts` › manual rows cannot link a trashed item                               |
+
+Self-review: the worker only handles same-origin GETs; it never caches pages or `/api/*`. The snapshot
+endpoint requires a session and is `no-store, private`. `hooks.server.ts` returns early while
+`building`, so prerendering `/offline` opens no database (verified: `npm run build` creates no data dir).

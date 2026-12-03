@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createItem, updateItem } from '#lib/server/services/items.ts';
 import { addBatch } from '#lib/server/services/batches.ts';
-import { createTaxonomy } from '#lib/server/services/taxonomy.ts';
+import { createTaxonomy, deleteTaxonomy } from '#lib/server/services/taxonomy.ts';
 import { createPoint, recordInspection } from '#lib/server/services/inspections.ts';
 import {
 	createTemplate,
@@ -270,6 +270,38 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 		const names = d.kits.map((k) => `${k.name}:${k.status}`);
 		expect(names).toContain('Vehicle bag:expired');
 		expect(names.every((n) => !n.endsWith(':ok'))).toBe(true);
+	});
+
+	it('a trashed tag or category matches nothing until it is restored', async () => {
+		const tag = await createTaxonomy(ctx.svc, access, 'tag', { name: 'light-source' });
+		const cat = await createTaxonomy(ctx.svc, access, 'category', { name: 'Lighting' });
+		const t = await createTemplate(ctx.svc, access, {
+			name: 'Light kit',
+			lines: [
+				{ label: 'By tag', required_qty: '1', match: { tag: tag.id } },
+				{ label: 'By category', required_qty: '1', match: { category: cat.id } }
+			]
+		});
+		const kit = await createItem(ctx.svc, access, {
+			name: 'Light kit',
+			is_kit: '1',
+			kit_template_id: t.id
+		});
+		await createItem(ctx.svc, access, {
+			name: 'Lantern',
+			parent_item_id: kit.id,
+			quantity: '1',
+			tags: [tag.id],
+			category_id: cat.id
+		});
+		const met = async () => (await kitStatus(ctx.svc, access, kit.id)).lines.map((l) => l.met);
+		expect(await met()).toEqual([true, true]);
+		await deleteTaxonomy(ctx.svc, access, 'tag', tag.id);
+		await deleteTaxonomy(ctx.svc, access, 'category', cat.id);
+		expect(await met()).toEqual([false, false]);
+		await restoreFromTrash(ctx.svc, access, 'tag', tag.id);
+		await restoreFromTrash(ctx.svc, access, 'category', cat.id);
+		expect(await met()).toEqual([true, true]);
 	});
 
 	it('kitStatus refuses non-kits', async () => {

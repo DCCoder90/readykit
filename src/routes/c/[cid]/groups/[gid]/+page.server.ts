@@ -20,7 +20,16 @@ export const load: PageServerLoad = async (event) => {
 	const svc = event.locals.app.svc;
 	const group = await guard(() => getGroup(svc, access, event.params.gid));
 	const totals = await groupTotals(svc, access, group.id);
-	const memberIds = new Set([...totals.members, ...totals.excluded].map((x) => x.item_id));
+	// every member row, including retired/trashed items, so they are not offered again
+	const memberIds = new Set(
+		(
+			await svc.db
+				.selectFrom('group_members')
+				.select('item_id')
+				.where('group_id', '=', group.id)
+				.execute()
+		).map((r) => r.item_id)
+	);
 	const candidates =
 		group.membership === 'manual'
 			? (await listItems(svc, access, {}))

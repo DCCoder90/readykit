@@ -82,6 +82,9 @@
 				<select id="g-rtag" name="rule_tag" value={toText(rule.tag)}>
 					<option value="">{m.filter_any()}</option>
 					{#each tags as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+					{#if rule.tag && !tags.some((t) => t.id === rule.tag)}
+						<option value={toText(rule.tag)}>{m.template_removed_tag()}</option>
+					{/if}
 				</select>
 			</div>
 			<div class="field">
@@ -89,6 +92,9 @@
 				<select id="g-rcat" name="rule_category" value={toText(rule.category)}>
 					<option value="">{m.filter_any()}</option>
 					{#each categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+					{#if rule.category && !categories.some((c) => c.id === rule.category)}
+						<option value={toText(rule.category)}>{m.template_removed_category()}</option>
+					{/if}
 				</select>
 			</div>
 		</div>

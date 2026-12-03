@@ -145,7 +145,16 @@ export async function useItem(
 				.map((r) => ({ batch_id: r.batch_id, quantity: r.quantity }))
 		});
 		await afterStockChange(s, access, item.id);
-		if (data.add_to_shopping) {
+		// an open auto row (below minimum, restock flag) already asks for this item: no duplicate
+		const autoRow = await s.db
+			.selectFrom('shopping_list')
+			.select('id')
+			.where('item_id', '=', item.id)
+			.where('source', '=', 'auto')
+			.where('status', '=', 'open')
+			.where('deleted_at', 'is', null)
+			.executeTakeFirst();
+		if (data.add_to_shopping && !autoRow) {
 			await addShopping(s, access, {
 				text: item.name,
 				quantity: total,

@@ -1,23 +1,11 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { fmtDate } from '#lib/format.ts';
+	import { dueState } from '#lib/dates.ts';
 
 	let { nextDue, today, soonDays }: { nextDue: string | null; today: string; soonDays: number } =
 		$props();
-	const soonLimit = $derived(
-		new Date(Date.parse(today + 'T00:00:00Z') + soonDays * 86_400_000).toISOString().slice(0, 10)
-	);
-	const state = $derived(
-		!nextDue
-			? 'none'
-			: nextDue < today
-				? 'overdue'
-				: nextDue === today
-					? 'due'
-					: nextDue <= soonLimit
-						? 'soon'
-						: 'ok'
-	);
+	const state = $derived(dueState(nextDue, today, soonDays));
 </script>
 
 {#if state === 'overdue'}

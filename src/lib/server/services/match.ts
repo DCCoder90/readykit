@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { normalizeText } from '../search/index.ts';
+import type { Svc } from './context.ts';
 
 const optId = z.preprocess(
 	(v) => (v === '' || v === null ? undefined : v),
@@ -63,4 +64,40 @@ export function parseStoredRule(json: string | null): MatchRule | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * Match inputs for a set of items. Tags and categories in the trash do not count (they match
+ * nothing until restored), consistent with validation rejecting them in new rules.
+ */
+export async function matchables<
+	T extends { id: string; name: string; category_id: string | null }
+>(svc: Svc, items: T[]): Promise<(T & Matchable)[]> {
+	if (!items.length) return [];
+	const ids = items.map((i) => i.id);
+	const tags = await svc.db
+		.selectFrom('item_tags as it')
+		.innerJoin('tags as t', 't.id', 'it.tag_id')
+		.select(['it.item_id', 'it.tag_id'])
+		.where('it.item_id', 'in', ids)
+		.where('t.deleted_at', 'is', null)
+		.execute();
+	const catIds = [...new Set(items.map((i) => i.category_id).filter((c): c is string => !!c))];
+	const liveCats = new Set(
+		catIds.length
+			? (
+					await svc.db
+						.selectFrom('categories')
+						.select('id')
+						.where('id', 'in', catIds)
+						.where('deleted_at', 'is', null)
+						.execute()
+				).map((c) => c.id)
+			: []
+	);
+	return items.map((i) => ({
+		...i,
+		category_id: i.category_id && liveCats.has(i.category_id) ? i.category_id : null,
+		tagIds: tags.filter((t) => t.item_id === i.id).map((t) => t.tag_id)
+	}));
 }

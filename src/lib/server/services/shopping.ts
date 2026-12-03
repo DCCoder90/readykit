@@ -56,6 +56,7 @@ export async function addShopping(svc: Svc, access: Access, raw: unknown): Promi
 				.select('id')
 				.where('id', '=', data.item_id)
 				.where('collection_id', '=', access.collectionId)
+				.where('deleted_at', 'is', null)
 				.executeTakeFirst();
 			if (!item) throw new AppError('not_found', 'item not found');
 		}
@@ -110,6 +111,32 @@ export async function setShoppingStatus(
 	});
 }
 
+/**
+ * Auto rows of the item that a person marked bought/dismissed (and that are still listed). Status
+ * changes by people always go through setShoppingStatus, which writes history; the automatic sync
+ * never does, so a history entry is what tells the two apart.
+ */
+async function personClosedAutoRows(svc: Svc, itemId: string): Promise<string[]> {
+	const rows = await svc.db
+		.selectFrom('shopping_list as s')
+		.select('s.id')
+		.where('s.item_id', '=', itemId)
+		.where('s.source', '=', 'auto')
+		.where('s.status', '!=', 'open')
+		.where('s.deleted_at', 'is', null)
+		.where((eb) =>
+			eb.exists(
+				eb
+					.selectFrom('history as h')
+					.select('h.id')
+					.where('h.entity_type', '=', 'shopping')
+					.whereRef('h.entity_id', '=', 's.id')
+			)
+		)
+		.execute();
+	return rows.map((r) => r.id);
+}
+
 /** Bring the item's auto row in line with its current need. Called from afterStockChange. */
 export async function syncAutoShopping(svc: Svc, access: Access, itemId: string): Promise<void> {
 	const item = await svc.db
@@ -159,12 +186,20 @@ export async function syncAutoShopping(svc: Svc, access: Access, itemId: string)
 			.set({ status: 'dismissed', updated_at: now })
 			.where('id', '=', r.id)
 			.execute();
+	const closedByPerson = await personClosedAutoRows(svc, itemId);
 	if (!need) {
 		if (keep)
 			await svc.db
 				.updateTable('shopping_list')
 				.set({ status: 'dismissed', updated_at: now })
 				.where('id', '=', keep.id)
+				.execute();
+		// the need is over: rows a person closed stop holding back a future row (D-58)
+		if (closedByPerson.length)
+			await svc.db
+				.updateTable('shopping_list')
+				.set({ deleted_at: now, updated_at: now })
+				.where('id', 'in', closedByPerson)
 				.execute();
 		return;
 	}
@@ -178,6 +213,8 @@ export async function syncAutoShopping(svc: Svc, access: Access, itemId: string)
 		}
 		return;
 	}
+	// a person bought or dismissed this need's row: do not add it again while the need lasts
+	if (closedByPerson.length) return;
 	await svc.db
 		.insertInto('shopping_list')
 		.values({

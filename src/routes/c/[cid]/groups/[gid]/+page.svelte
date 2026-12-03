@@ -76,7 +76,11 @@
 					<a href="{base}/items/{x.item_id}">{x.name}</a>
 					<span class="row">
 						<span class="small muted">
-							{x.reason === 'no_amount' ? m.group_no_size() : m.group_other_dimension()}
+							{x.reason === 'no_amount'
+								? m.group_no_size()
+								: x.reason === 'inactive'
+									? m.group_inactive()
+									: m.group_other_dimension()}
 						</span>
 						{#if manual && data.canWrite}
 							<form method="post" action="?/removeMember" use:enhance>

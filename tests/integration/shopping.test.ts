@@ -111,4 +111,54 @@ describe('shopping list', () => {
 		});
 		expect((await listShopping(ctx.svc, viewer, { status: 'open' })).length).toBeGreaterThan(0);
 	});
+
+	it('a bought or dismissed auto row stays closed until the need ends and starts again', async () => {
+		const item = await createItem(ctx.svc, access, {
+			name: 'Lamp oil',
+			quantity: '1',
+			min_quantity: '4'
+		});
+		const [row] = await openFor(item.id);
+		await setShoppingStatus(ctx.svc, access, row.id, 'dismissed');
+		// any later stock hook (an edit) must not bring it back
+		await updateItem(ctx.svc, access, item.id, {
+			name: 'Lamp oil',
+			quantity: '1',
+			min_quantity: '4',
+			notes: 'x'
+		});
+		expect(await openFor(item.id)).toHaveLength(0);
+		// need ends, then starts again -> a new row
+		await updateItem(ctx.svc, access, item.id, {
+			name: 'Lamp oil',
+			quantity: '5',
+			min_quantity: '4'
+		});
+		await updateItem(ctx.svc, access, item.id, {
+			name: 'Lamp oil',
+			quantity: '2',
+			min_quantity: '4'
+		});
+		expect(await openFor(item.id)).toMatchObject([{ source: 'auto', quantity: 2 }]);
+		// reopening a closed auto row never leaves two open rows
+		const [again] = await openFor(item.id);
+		await setShoppingStatus(ctx.svc, access, again.id, 'bought');
+		await setShoppingStatus(ctx.svc, access, again.id, 'open');
+		await updateItem(ctx.svc, access, item.id, {
+			name: 'Lamp oil',
+			quantity: '1',
+			min_quantity: '4'
+		});
+		expect(await openFor(item.id)).toMatchObject([{ id: again.id, quantity: 3 }]);
+	});
+
+	it('manual rows cannot link a trashed item', async () => {
+		const item = await createItem(ctx.svc, access, { name: 'Gone' });
+		await deleteItem(ctx.svc, access, item.id);
+		await expect(
+			addShopping(ctx.svc, access, { text: 'Gone', item_id: item.id })
+		).rejects.toMatchObject({
+			code: 'not_found'
+		});
+	});
 });

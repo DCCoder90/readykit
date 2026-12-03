@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import OfflineStatus from '#lib/components/OfflineStatus.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -29,6 +30,7 @@
 				<a class="rowlink" href="/admin">{m.admin_title()}</a>
 			</li>{/if}
 	</ul>
+	<OfflineStatus />
 	<form method="post" action="/logout" class="actions">
 		<button type="submit">{m.logout()}</button>
 	</form>

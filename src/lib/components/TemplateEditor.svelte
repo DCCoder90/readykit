@@ -46,13 +46,13 @@
 			<div class="grid2">
 				<div class="field">
 					<label for="l-label-{i}">{m.template_line_label()}</label>
-					<input id="l-label-{i}" name="line_label" defaultValue={line.label} />
+					<input id="l-label-{i}" name="line_{i}_label" defaultValue={line.label} />
 				</div>
 				<div class="field">
 					<label for="l-qty-{i}">{m.template_line_qty()}</label>
 					<input
 						id="l-qty-{i}"
-						name="line_qty"
+						name="line_{i}_qty"
 						inputmode="decimal"
 						defaultValue={String(line.required_qty)}
 					/>
@@ -61,21 +61,31 @@
 			<div class="grid2">
 				<div class="field">
 					<label for="l-name-{i}">{m.template_match_name()}</label>
-					<input id="l-name-{i}" name="line_name" defaultValue={line.match?.nameContains ?? ''} />
+					<input
+						id="l-name-{i}"
+						name="line_{i}_name"
+						defaultValue={line.match?.nameContains ?? ''}
+					/>
 				</div>
 				<div class="field">
 					<label for="l-tag-{i}">{m.field_tag()}</label>
-					<select id="l-tag-{i}" name="line_tag" value={line.match?.tag ?? ''}>
+					<select id="l-tag-{i}" name="line_{i}_tag" value={line.match?.tag ?? ''}>
 						<option value="">{m.filter_any()}</option>
 						{#each tags as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+						{#if line.match?.tag && !tags.some((t) => t.id === line.match?.tag)}
+							<option value={line.match.tag}>{m.template_removed_tag()}</option>
+						{/if}
 					</select>
 				</div>
 			</div>
 			<div class="field">
 				<label for="l-cat-{i}">{m.field_category()}</label>
-				<select id="l-cat-{i}" name="line_category" value={line.match?.category ?? ''}>
+				<select id="l-cat-{i}" name="line_{i}_category" value={line.match?.category ?? ''}>
 					<option value="">{m.filter_any()}</option>
 					{#each categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+					{#if line.match?.category && !categories.some((c) => c.id === line.match?.category)}
+						<option value={line.match.category}>{m.template_removed_category()}</option>
+					{/if}
 				</select>
 			</div>
 		</div>

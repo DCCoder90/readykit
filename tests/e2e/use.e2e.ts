@@ -62,10 +62,21 @@ test('Use on a batched item requires choosing a batch; rotation adds to shopping
 
 	await go(page, `/c/${cid}/shopping`);
 	const open = page.getByTestId('shopping-open');
-	await expect(open).toContainText('Rice × 2 ea'); // auto row updated: 5 - 3
-	await expect(open).toContainText('Rotation');
-	await open.locator('li', { hasText: 'Rotation' }).getByRole('button', { name: 'Bought' }).click();
-	await expect(open.locator('li', { hasText: 'Rotation' })).toHaveCount(0);
+	// the below-minimum auto row already asks for rice (updated: 5 - 3), so "add replacement"
+	// does not add a second row for the same item
+	await expect(open.locator('li')).toHaveCount(1);
+	await expect(open).toContainText('Rice × 2 ea');
+	await expect(open).not.toContainText('Rotation');
+	const riceUrl = (await open.getByRole('link', { name: 'Rice' }).getAttribute('href')) as string;
+	await open.locator('li', { hasText: 'Rice' }).getByRole('button', { name: 'Bought' }).click();
+	await expect(page.getByText('Nothing to buy.')).toBeVisible();
+	// bought stays bought while the item is still below its minimum, even after an edit
+	await go(page, `${riceUrl}/edit`);
+	await page.getByLabel('Notes').fill('rotated');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rice');
+	await go(page, `/c/${cid}/shopping`);
+	await expect(page.getByText('Nothing to buy.')).toBeVisible();
 });
 
 test('Use on a simple item, and the manual shopping list', async ({ page }) => {

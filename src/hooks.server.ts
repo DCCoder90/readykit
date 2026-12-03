@@ -11,12 +11,20 @@ import { startScheduler } from '#lib/server/scheduler.ts';
 const appPromise = () => initApp({ authPlugins: [sveltekitCookies(getRequestEvent)] });
 
 export const init: ServerInit = async () => {
+	// prerendering (the /offline shell) must not open a database or start timers
+	if (building) return;
 	const app = await appPromise();
 	if (app.config.schedulerEnabled && !building)
 		startScheduler(app.svc, { sweepTime: app.config.sweepTime });
 };
 
 const handleApp: Handle = async ({ event, resolve }) => {
+	if (building) {
+		// only the static /offline shell is prerendered; it needs no app context or session
+		event.locals.user = null;
+		event.locals.sessionId = null;
+		return resolve(event);
+	}
 	const app = await appPromise();
 	event.locals.app = app;
 	event.locals.user = null;

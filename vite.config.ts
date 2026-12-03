@@ -24,7 +24,9 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter({ out: 'build', precompress: true }),
-			serviceWorker: { register: true }
+			serviceWorker: { register: true },
+			// only /offline is prerendered; it must not crawl into server-rendered pages
+			prerender: { crawl: false }
 		}),
 		paraglideVitePlugin({
 			project: './project.inlang',

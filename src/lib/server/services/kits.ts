@@ -10,7 +10,7 @@ import { AppError } from '../errors.ts';
 import { assertRead, type Access, type Svc } from './context.ts';
 import { effectiveExpiry } from './batches.ts';
 import { descendantIds, getItem } from './items.ts';
-import { matches } from './match.ts';
+import { matchables, matches } from './match.ts';
 import { addQty } from './qty.ts';
 import { getTemplate, type TemplateLine } from './templates.ts';
 import { todayIn } from './time.ts';
@@ -63,13 +63,6 @@ export async function kitStatus(svc: Svc, access: Access, kitId: string): Promis
 				.execute()
 		: [];
 	const contentIds = contents.map((c) => c.id);
-	const tags = contentIds.length
-		? await svc.db
-				.selectFrom('item_tags')
-				.select(['item_id', 'tag_id'])
-				.where('item_id', 'in', contentIds)
-				.execute()
-		: [];
 	const batches = contentIds.length
 		? await svc.db
 				.selectFrom('batches')
@@ -107,13 +100,10 @@ export async function kitStatus(svc: Svc, access: Access, kitId: string): Promis
 			throw e;
 		});
 	}
-	const matchables = contents.map((c) => ({
-		...c,
-		tagIds: tags.filter((t) => t.item_id === c.id).map((t) => t.tag_id)
-	}));
+	const candidates = await matchables(svc, contents);
 	const lines: KitLineStatus[] = (template?.lines ?? []).map((l: TemplateLine) => {
 		const matched = l.match
-			? matchables
+			? candidates
 					.filter((c) => matches(l.match as NonNullable<TemplateLine['match']>, c))
 					.map((c) => ({ id: c.id, name: c.name, qty: usable.get(c.id) ?? 0 }))
 			: [];

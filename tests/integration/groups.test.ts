@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createItem, deleteItem, updateItem } from '#lib/server/services/items.ts';
 import { addBatch } from '#lib/server/services/batches.ts';
-import { createTaxonomy } from '#lib/server/services/taxonomy.ts';
+import { createTaxonomy, deleteTaxonomy } from '#lib/server/services/taxonomy.ts';
 import { createLocation } from '#lib/server/services/locations.ts';
 import {
 	addGroupMember,
@@ -135,6 +135,15 @@ describe('groups', () => {
 		const t = await groupTotals(ctx.svc, access, g.id);
 		expect(t.total.amount).toBe(4.26);
 		expect(t.members.map((m) => m.name)).toEqual(['Canned water']);
+		// inactive members stay visible (and removable) instead of silently lingering
+		expect(t.excluded).toEqual([
+			{ item_id: old.id, name: 'Old', reason: 'inactive' },
+			{ item_id: spare.id, name: 'Spare', reason: 'inactive' }
+		]);
+		await removeGroupMember(ctx.svc, access, g.id, old.id);
+		expect((await groupTotals(ctx.svc, access, g.id)).excluded.map((x) => x.name)).toEqual([
+			'Spare'
+		]);
 	});
 
 	it('rule groups: members are the items matching the rule (kits are not members)', async () => {
@@ -159,6 +168,13 @@ describe('groups', () => {
 		await expect(addGroupMember(ctx.svc, access, g.id, a.id)).rejects.toMatchObject({
 			code: 'validation'
 		});
+		// a trashed tag matches nothing (same as kit templates)
+		await deleteTaxonomy(ctx.svc, access, 'tag', drinking.id);
+		expect((await groupTotals(ctx.svc, access, g.id)).members).toEqual([]);
+		await restoreFromTrash(ctx.svc, access, 'tag', drinking.id);
+		expect((await groupTotals(ctx.svc, access, g.id)).members.map((m) => m.item_id)).toEqual([
+			a.id
+		]);
 		// rule groups need a rule; manual groups ignore one
 		await expect(
 			createGroup(ctx.svc, access, { name: 'x', display_unit: 'L', membership: 'rule' })

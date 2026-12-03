@@ -10,7 +10,7 @@ import { assertRead, assertWrite, nowIso, tx, type Access, type Svc } from './co
 import { recordHistory } from './history.ts';
 import { getItem, quantities, type Item } from './items.ts';
 import { subtreeIds, getLocation } from './locations.ts';
-import { matches, matchRule, parseStoredRule } from './match.ts';
+import { matchables, matches, matchRule, parseStoredRule } from './match.ts';
 import { assertCategory, assertTags } from './taxonomy.ts';
 import { convert, countableAmount, findUnit, sumByUnit, toSystem } from './units.ts';
 import { addQty, roundQty } from './qty.ts';
@@ -238,20 +238,19 @@ async function membersOf(svc: Svc, access: Access, g: Group): Promise<GroupMembe
 		.where('status', '!=', 'retired')
 		.where('is_kit', '=', 0)
 		.execute();
-	const tags = items.length
-		? await svc.db
-				.selectFrom('item_tags')
-				.select(['item_id', 'tag_id'])
-				.where(
-					'item_id',
-					'in',
-					items.map((i) => i.id)
-				)
-				.execute()
-		: [];
-	return items.filter((i) =>
-		matches(rule, { ...i, tagIds: tags.filter((t) => t.item_id === i.id).map((t) => t.tag_id) })
-	);
+	return (await matchables(svc, items)).filter((i) => matches(rule, i));
+}
+
+/** Manual members that no longer count (retired or in the trash); listed so they can be removed. */
+async function inactiveMembers(svc: Svc, g: Group): Promise<{ id: string; name: string }[]> {
+	if (g.membership !== 'manual') return [];
+	return svc.db
+		.selectFrom('group_members as gm')
+		.innerJoin('items as i', 'i.id', 'gm.item_id')
+		.select(['i.id', 'i.name'])
+		.where('gm.group_id', '=', g.id)
+		.where((eb) => eb.or([eb('i.deleted_at', 'is not', null), eb('i.status', '=', 'retired')]))
+		.execute();
 }
 
 export interface GroupTotals {
@@ -265,7 +264,11 @@ export interface GroupTotals {
 	/** total / daily need; null without a daily need */
 	days_of_supply: number | null;
 	members: { item_id: string; name: string; amount: number; unit: string }[];
-	excluded: { item_id: string; name: string; reason: 'no_amount' | 'other_dimension' }[];
+	excluded: {
+		item_id: string;
+		name: string;
+		reason: 'no_amount' | 'other_dimension' | 'inactive';
+	}[];
 }
 
 export async function groupTotals(svc: Svc, access: Access, id: string): Promise<GroupTotals> {
@@ -297,6 +300,9 @@ async function totalsFor(svc: Svc, access: Access, g: Group): Promise<GroupTotal
 		const shown = toSystem(inDisplay, g.display_unit, sys);
 		counted.push({ item_id: m.id, name: m.name, amount: shown.amount, unit: shown.unit });
 	}
+	for (const x of await inactiveMembers(svc, g))
+		excluded.push({ item_id: x.id, name: x.name, reason: 'inactive' });
+	excluded.sort((a, b) => a.name.localeCompare(b.name));
 	return {
 		group: g,
 		total: toSystem(total, g.display_unit, sys),

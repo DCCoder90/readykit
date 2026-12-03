@@ -3,7 +3,7 @@
  * `recomputeDue` in inspections.ts and checked against these by tests and the nightly sweep.
  */
 import type { IntervalUnit } from '../db/schema.ts';
-import { addDays, addInterval, minDate } from './time.ts';
+import { addInterval, minDate } from './time.ts';
 
 export interface DuePoint {
 	interval_value: number | null;
@@ -34,13 +34,4 @@ export function computeNextDue(p: DuePoint, ctx: DueContext): string | null {
 	return p.cap_at_expiry ? minDate(base, ctx.earliestExpiry) : base;
 }
 
-export type DueState = 'overdue' | 'due' | 'soon' | 'ok' | 'none';
-
-/** Read-time evaluation against the collection's today. "Overdue" is never stored. */
-export function dueState(nextDue: string | null, today: string, soonDays: number): DueState {
-	if (!nextDue) return 'none';
-	if (nextDue < today) return 'overdue';
-	if (nextDue === today) return 'due';
-	if (nextDue <= addDays(today, soonDays)) return 'soon';
-	return 'ok';
-}
+export { dueState, type DueState } from '../../dates.ts';

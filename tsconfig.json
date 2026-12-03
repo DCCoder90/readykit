@@ -16,5 +16,5 @@
 		"eslint.config.js",
 		"playwright.config.ts"
 	],
-	"exclude": ["tests/fixtures", "build"]
+	"exclude": ["tests/fixtures", "build", "src/service-worker"]
 }
