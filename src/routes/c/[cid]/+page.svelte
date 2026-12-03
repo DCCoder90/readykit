@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { fmtDate, fmtNumber } from '#lib/format.ts';
+	import { kitStateClass, kitStateText } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -12,7 +13,8 @@
 			!d.expiring.length &&
 			!d.rotateSoon.length &&
 			!d.restock.length &&
-			!d.needsFirstTest.length
+			!d.needsFirstTest.length &&
+			!d.kits.length
 	);
 </script>
 
@@ -71,6 +73,23 @@
 		</section>
 	{/if}
 
+	{#if d.kits.length}
+		<section aria-labelledby="h-kits" data-testid="dash-kits">
+			<h2 id="h-kits">{m.dash_kits()}</h2>
+			<ul class="list">
+				{#each d.kits as k (k.id)}
+					<li>
+						<a class="rowlink" href="{base}/items/{k.id}">
+							<span>{k.name}</span><span class="badge {kitStateClass(k.status)}">
+								{kitStateText(k.status)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	{#if d.expiring.length}
 		<section aria-labelledby="h-exp" data-testid="dash-expiring">
 			<h2 id="h-exp">{m.dash_expiring({ days: d.soonDays })}</h2>
@@ -97,7 +116,7 @@
 			<ul class="list">
 				{#each d.rotateSoon as b (b.batch_id)}
 					<li>
-						<a class="rowlink" href="{base}/items/{b.item_id}">
+						<a class="rowlink" href="{base}/items/{b.item_id}/use?reason=rotation">
 							<span>{b.item_name} · {fmtNumber(b.quantity)} {b.unit}</span><span class="badge">
 								{fmtDate(b.effective_expiry)}
 							</span>

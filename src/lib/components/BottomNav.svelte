@@ -8,6 +8,7 @@
 		{ href: base, label: m.nav_home(), exact: true },
 		{ href: `${base}/locations`, label: m.nav_locations() },
 		{ href: `${base}/items`, label: m.nav_items() },
+		{ href: `${base}/shopping`, label: m.nav_shopping() },
 		{ href: `${base}/more`, label: m.nav_more() }
 	]);
 	const current = (href: string, exact?: boolean) =>

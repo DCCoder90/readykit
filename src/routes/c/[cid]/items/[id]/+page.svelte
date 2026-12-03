@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { m } from '#lib/paraglide/messages.js';
-	import { fmtDate, fmtDatePrecision, fmtMoney, fmtNumber } from '#lib/format.ts';
+	import { fmtDate, fmtDatePrecision, fmtDateTime, fmtMoney, fmtNumber } from '#lib/format.ts';
 	import FormError from '#lib/components/FormError.svelte';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import HistoryList from '#lib/components/HistoryList.svelte';
 	import BatchFields from '#lib/components/BatchFields.svelte';
 	import DueBadge from '#lib/components/DueBadge.svelte';
 	import PointFields from '#lib/components/PointFields.svelte';
-	import { intervalText } from '#lib/labels.ts';
+	import { intervalText, kitStateClass, kitStateText, reasonText } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -37,6 +37,9 @@
 	</div>
 	<div class="row">
 		{#if item.is_kit}<span class="badge">{m.item_kit_badge()}</span>{/if}
+		{#if data.kit}<span class="badge {kitStateClass(data.kit.status)}" data-testid="kit-status">
+				{kitStateText(data.kit.status)}
+			</span>{/if}
 		{#if data.points.length && data.points[0].next_due}<DueBadge
 				nextDue={data.points[0].next_due}
 				today={data.today}
@@ -51,6 +54,12 @@
 			</span>{/each}
 	</div>
 	<FormError error={form?.error} issues={form?.issues} />
+	{#if data.used}<p class="ok" role="status">{m.use_saved()}</p>{/if}
+	{#if data.canWrite && data.qty > 0}
+		<div class="actions">
+			<a class="btn primary" href="{base}/items/{item.id}/use">{m.use_action()}</a>
+		</div>
+	{/if}
 
 	<div class="card stack">
 		<div class="row spread">
@@ -155,6 +164,60 @@
 		{/if}
 	{/if}
 
+	{#if data.kit}
+		<section aria-labelledby="h-kit" class="card stack">
+			<h2 id="h-kit">{m.kit_status_title()}</h2>
+			{#if data.kit.template}
+				<p class="small muted">{m.kit_template_used({ name: data.kit.template.name })}</p>
+				<ul class="list" data-testid="kit-lines">
+					{#each data.kit.lines as l (l.line_id)}
+						<li class="row spread">
+							<span><span aria-hidden="true">{l.met ? '✓' : '✗'}</span> {l.label}</span>
+							<span class="badge {l.met ? 'ok' : 'incomplete'}">
+								{m.kit_line_count({
+									have: fmtNumber(l.have),
+									required: fmtNumber(l.required)
+								})}<span class="visually-hidden">
+									{l.met ? m.kit_line_met() : m.kit_line_unmet()}
+								</span>
+							</span>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="small muted">{m.kit_no_template()}</p>
+			{/if}
+			{#if data.kit.expired.length}
+				<h3>{m.kit_expired_contents()}</h3>
+				<ul class="list">
+					{#each data.kit.expired as b (b.batch_id)}
+						<li>
+							<a class="rowlink" href="{base}/items/{b.item_id}">
+								<span>{b.item_name} · {fmtNumber(b.quantity)}</span><span class="badge expired">
+									{fmtDate(b.effective_expiry)}
+								</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if data.kit.due.length}
+				<h3>{m.kit_due_contents()}</h3>
+				<ul class="list">
+					{#each data.kit.due as d (d.point_id)}
+						<li>
+							<a class="rowlink" href="{base}/items/{d.item_id}/points/{d.point_id}">
+								<span>{d.item_name} · {d.point_name}</span><span class="badge due">
+									{fmtDate(d.next_due)}
+								</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+	{/if}
+
 	<h2>{m.points_title()}</h2>
 	{#if data.points.length}
 		<ul class="list" data-testid="points">
@@ -220,6 +283,22 @@
 		attachments={data.attachments}
 		canWrite={data.canWrite}
 	/>
+
+	{#if data.usage.length}
+		<h2>{m.usage_title()}</h2>
+		<ul class="list" data-testid="usage">
+			{#each data.usage as u (u.id)}
+				<li class="row spread">
+					<span>
+						{fmtNumber(u.quantity, 3)}
+						{item.unit} · {reasonText(u.reason)}{#if u.note}
+							· {u.note}{/if}
+					</span>
+					<span class="small muted">{fmtDateTime(u.at, data.collection.timezone)}</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 
 	<h2>{m.history_title()}</h2>
 	<HistoryList entries={data.history} timezone={data.collection.timezone} />

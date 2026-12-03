@@ -133,3 +133,22 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   `next_due` does not depend on "today", so the sweep is a consistency net, not what makes things overdue.
 - **D-37 · Retired items are left out** of overdue/due/expiring/rotate/restock lists. Items in the trash
   and their points are left out everywhere; a point of a trashed item cannot be inspected.
+- **D-38 · Template match rules.** A line matches a kit content when **all** the criteria it sets hold
+  (tag id, category id, name contains — case- and accent-insensitive). At least one criterion is
+  required. "Have" = usable stock of matching contents: a simple item's quantity, or the sum of its
+  batches that are not expired (expiry on today still counts). Contents = all live, non-retired
+  descendants, so kits inside kits count.
+- **D-39 · Kit "due"** means a point on the kit or a content has `next_due` ≤ the collection's today
+  (overdue or due today). "Due soon" does not make a kit due.
+- **D-40 · A template in the trash** no longer contributes lines (the kit shows "no template"); restore
+  brings the checklist back; purge unlinks kits (`kit_template_id` → null).
+- **D-41 · Use form.** Batched: one quantity box per batch with stock (earliest expiry first, all
+  empty); rows left empty are ignored; nothing entered → `batch_required`. A batch listed twice →
+  validation. Using more than a batch (or a simple item) holds → `insufficient_quantity`. No reason is
+  preselected except `?reason=rotation` (the rotate-soon link), which also pre-ticks "add replacement".
+- **D-42 · Shopping list.** One open auto row per item, updated in place (reason `restock_flag` wins
+  over `below_min`; quantity = min − stock when below min). It is dismissed automatically when the need
+  goes away, or the item is trashed/retired; it comes back on restore. "Add replacement" after a Use is
+  a separate manual row (reason `rotation`, quantity = amount used), linked to the item. Marking an auto
+  row bought does not change stock; stock changes come from adding batches/quantity.
+- **D-43 · Bottom navigation** gets a Shopping tab; kit templates live under "More".

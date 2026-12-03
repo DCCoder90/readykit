@@ -5,6 +5,8 @@ import { listAttachments } from '#lib/server/services/attachments.ts';
 import { listHistory } from '#lib/server/services/history.ts';
 import { createPoint, listPoints } from '#lib/server/services/inspections.ts';
 import { todayIn } from '#lib/server/services/time.ts';
+import { kitStatus } from '#lib/server/services/kits.ts';
+import { listUsage } from '#lib/server/services/usage.ts';
 import { itemAmount, toSystem } from '#lib/server/services/units.ts';
 import { act, collectionAccess, formObject, guard } from '#lib/server/web.ts';
 import { attachmentActions } from '#lib/server/actions.ts';
@@ -34,6 +36,9 @@ export const load: PageServerLoad = async (event) => {
 		attachments: await listAttachments(svc, access, 'item', id),
 		history: await listHistory(svc, access, { entityId: id, limit: 50 }),
 		points: await listPoints(svc, access, id),
+		kit: item.is_kit ? await kitStatus(svc, access, id) : null,
+		usage: await listUsage(svc, access, id, 10),
+		used: event.url.searchParams.has('used'),
 		today: todayIn(access.timezone, svc.now())
 	};
 };

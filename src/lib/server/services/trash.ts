@@ -13,7 +13,14 @@ import { afterStockChange } from './hooks.ts';
 import { recomputeDue } from './inspections.ts';
 
 export type TrashType =
-	'item' | 'location' | 'batch' | 'attachment' | 'category' | 'tag' | 'inspection_point';
+	| 'item'
+	| 'location'
+	| 'batch'
+	| 'attachment'
+	| 'category'
+	| 'tag'
+	| 'inspection_point'
+	| 'kit_template';
 export const TRASH_TYPES: TrashType[] = [
 	'item',
 	'location',
@@ -21,7 +28,8 @@ export const TRASH_TYPES: TrashType[] = [
 	'attachment',
 	'category',
 	'tag',
-	'inspection_point'
+	'inspection_point',
+	'kit_template'
 ];
 
 export interface TrashEntry {
@@ -165,18 +173,40 @@ export async function listTrash(svc: Svc, access: Access): Promise<TrashEntry[]>
 			contents: 0
 		});
 	}
+	const templates = await svc.db
+		.selectFrom('kit_templates')
+		.select(['id', 'name', 'deleted_at'])
+		.where('collection_id', '=', c)
+		.where('deleted_at', 'is not', null)
+		.execute();
+	for (const t of templates)
+		out.push({
+			type: 'kit_template',
+			id: t.id,
+			name: t.name,
+			deleted_at: t.deleted_at as string,
+			context: null,
+			contents: 0
+		});
 	return out.sort((a, b) => b.deleted_at.localeCompare(a.deleted_at));
 }
 
 type SimpleTable =
-	'locations' | 'batches' | 'attachments' | 'categories' | 'tags' | 'inspection_points';
+	| 'locations'
+	| 'batches'
+	| 'attachments'
+	| 'categories'
+	| 'tags'
+	| 'inspection_points'
+	| 'kit_templates';
 const TABLE: Record<Exclude<TrashType, 'item'>, SimpleTable> = {
 	location: 'locations',
 	batch: 'batches',
 	attachment: 'attachments',
 	category: 'categories',
 	tag: 'tags',
-	inspection_point: 'inspection_points'
+	inspection_point: 'inspection_points',
+	kit_template: 'kit_templates'
 };
 
 async function trashed(svc: Svc, access: Access, table: SimpleTable, id: string) {
@@ -401,6 +431,14 @@ export async function purgeFromTrash(
 			k = await purgeAttachmentsOf(s.db, inspIds);
 			if (inspIds.length) await s.db.deleteFrom('inspections').where('id', 'in', inspIds).execute();
 			await s.db.deleteFrom('inspection_points').where('id', '=', id).execute();
+		} else if (type === 'kit_template') {
+			await s.db
+				.updateTable('items')
+				.set({ kit_template_id: null })
+				.where('kit_template_id', '=', id)
+				.execute();
+			await s.db.deleteFrom('kit_template_lines').where('template_id', '=', id).execute();
+			await s.db.deleteFrom('kit_templates').where('id', '=', id).execute();
 		} else if (type === 'tag') {
 			await s.db.deleteFrom('item_tags').where('tag_id', '=', id).execute();
 			await s.db.deleteFrom('tags').where('id', '=', id).execute();

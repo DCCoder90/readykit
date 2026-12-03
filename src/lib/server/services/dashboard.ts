@@ -8,6 +8,7 @@ import { quantities } from './items.ts';
 import { addDays } from './time.ts';
 import { todayIn } from './time.ts';
 import { dueState, type DueState } from './due.ts';
+import { allKitStatuses, type KitState } from './kits.ts';
 
 export interface DueRow {
 	point_id: string;
@@ -47,7 +48,11 @@ export interface Dashboard {
 	rotateSoon: ExpiryRow[];
 	restock: RestockRow[];
 	needsFirstTest: { id: string; name: string }[];
+	/** kits whose status is not ok, worst first */
+	kits: { id: string; name: string; status: KitState }[];
 }
+
+const KIT_ORDER: Record<KitState, number> = { expired: 0, incomplete: 1, due: 2, ok: 3 };
 
 export async function dashboard(svc: Svc, access: Access): Promise<Dashboard> {
 	assertRead(access);
@@ -182,6 +187,11 @@ export async function dashboard(svc: Svc, access: Access): Promise<Dashboard> {
 			)
 			.map(view),
 		restock,
-		needsFirstTest: items.filter((i) => i.needs_first_test).map((i) => ({ id: i.id, name: i.name }))
+		needsFirstTest: items
+			.filter((i) => i.needs_first_test)
+			.map((i) => ({ id: i.id, name: i.name })),
+		kits: (await allKitStatuses(svc, access))
+			.filter((k) => k.status !== 'ok')
+			.sort((a, b) => KIT_ORDER[a.status] - KIT_ORDER[b.status] || a.name.localeCompare(b.name))
 	};
 }

@@ -106,3 +106,39 @@ Code review (`/code-review` medium, on the phase-3 diff) — 6 findings:
 | Point restore "recomputes twice"                                                  | no change: it runs `recomputeDue` once; a point restore does not change stock, so no stock hook              |
 
 Coverage (lines): services 93.4% on the SQLite run and 93.4% on the Postgres run.
+
+## Phase 4 — Kits + usage ✅
+
+Checklist (PLAN.md › Phases 4, Rules › Kits / Use / Shopping list, Screens 4, 6, 8):
+
+| Requirement                                                                                | Where                                                                       | Tested by                                                                                                                 |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Kit templates with lines (label, required qty, match tag/category/name)                    | `services/templates.ts`, `services/match.ts`, `routes/c/[cid]/templates/**` | `unit/match.test.ts`; `integration/kits.test.ts` › templates…; e2e `kits.e2e.ts`                                          |
+| Kit status = worst of expired > incomplete > due > ok                                      | `services/kits.ts` `kitStatus`                                              | `kits.test.ts` › kit status = worst of… (fixtures: go bag with an expired bar → expired; missing flashlight → incomplete) |
+| Only non-expired matching contents count; nested kits; retired/trashed ignored             | `services/kits.ts`                                                          | `kits.test.ts` › counts nested kit contents…                                                                              |
+| Resolving clears it (dispose of the expired batch → status recovers)                       | `services/usage.ts` + `kits.ts`                                             | `kits.test.ts` (Use with expired_disposed)                                                                                |
+| Kit page: ✓/✗ checklist, status badge, expired contents, due points                        | `routes/c/[cid]/items/[id]/+page.svelte`                                    | e2e › kit with a template…                                                                                                |
+| Dashboard "kits needing attention"                                                         | `services/dashboard.ts` `kits`                                              | `kits.test.ts` › lists kits needing attention; e2e                                                                        |
+| Use: explicit batch choice, no preselection; rejected without a batch (API + UI)           | `services/usage.ts` `useItem`, `items/[id]/use`                             | `usage.test.ts` › batched items require…; e2e › Use on a batched item requires choosing a batch                           |
+| Usage row + history entry; stock hook (due recompute + shopping sync)                      | `services/usage.ts`, `services/hooks.ts`                                    | `usage.test.ts`                                                                                                           |
+| Rotate soon → Use with reason rotation + optional "add replacement"                        | dashboard link `use?reason=rotation`                                        | e2e (same test)                                                                                                           |
+| Shopping list: auto rows below min / restock flag, auto-dismissed on recovery; manual rows | `services/shopping.ts`, `routes/c/[cid]/shopping`                           | `shopping.test.ts`; e2e › Use on a simple item, and the manual shopping list                                              |
+| Templates in trash (restore/purge)                                                         | `services/trash.ts`                                                         | `kits.test.ts` › a trashed template stops counting…                                                                       |
+| Roles (viewers read, cannot change)                                                        | `assertWrite` in all new services; Use page 403                             | each new integration file has a viewer case                                                                               |
+
+Deviations: none from the plan. New decisions D-38…D-43.
+
+Test counts (phase 4): unit 35 · int-sqlite 103 · int-postgres 103 · e2e 19 × 2 DBs (incl. setup).
+
+Gate: `npm run check` 0 errors/0 warnings; `npm run lint` clean (Prettier, ESLint, i18n check); vitest
+both DBs green; Playwright both DBs green.
+
+Coverage (lines): services 94.5% on the SQLite run and 94.5% on the Postgres run.
+
+Self-review notes: concurrent Uses of the same item could over-draw on Postgres (two transactions both
+passing the stock check). Fixed: `usage.ts` takes `FOR UPDATE` row locks on Postgres (SQLite already
+serializes writers); test › concurrent uses never draw more than the stock — verified to fail on
+Postgres with the lock removed. Kit status is computed on read (`kits.ts`), one query set per kit;
+fine at household scale.
+
+Test counts updated after that fix: int-sqlite 104 · int-postgres 104.
