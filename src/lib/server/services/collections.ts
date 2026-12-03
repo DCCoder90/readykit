@@ -6,6 +6,7 @@ import { newId } from '../ids.ts';
 import { assertOwner, nowIso, tx, type Access, type Svc } from './context.ts';
 import { recordHistory } from './history.ts';
 import { isValidTimeZone } from './time.ts';
+import { recomputeDueForCollection } from './inspections.ts';
 import { parse, reqText } from './validate.ts';
 
 const tz = z.string().refine(isValidTimeZone, 'unknown time zone');
@@ -117,6 +118,8 @@ export async function updateCollection(
 			.where('id', '=', access.collectionId)
 			.execute();
 		const after = await getCollection(s, access);
+		// "never inspected" points are due on the item's created date in the collection's time zone
+		if (after.timezone !== before.timezone) await recomputeDueForCollection(s, access.collectionId);
 		await recordHistory(s, access, 'collection', access.collectionId, 'update', before, after);
 		return after;
 	});

@@ -109,3 +109,27 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
 - **D-28 · Items may be "not placed yet"** (no location and not in a kit), e.g. while on order.
 - **D-29 · Forms work before hydration.** Text inputs use `defaultValue`, so text typed before the page's
   JavaScript has loaded survives hydration (found by e2e on fast typing; slow phones would hit it too).
+
+## Phase 3 — Inspections
+
+- **D-30 · One "soon" window per collection.** "Due soon" and "expiring soon" on the dashboard use the
+  collection's `digest_days` (default 14, editable in collection settings as "Due-soon window"); the same
+  number is the digest's look-ahead in phase 8. Rotate soon uses each item's `rotate_window_days`.
+- **D-31 · Points without an interval** are due once (first-inspection catch-up) and then never again,
+  unless `cap_at_expiry` makes them due at the earliest expiry. "Earliest expiry" only counts live
+  batches with quantity > 0 (a used-up batch no longer caps anything).
+- **D-32 · Inspection dates.** Default today (collection time zone); back-dating is allowed, future dates
+  are refused. A back-dated inspection never moves `last_done_on` backwards.
+- **D-33 · Recount.** On simple items the counted quantity becomes the item's quantity (with history).
+  On batched items it is only recorded on the inspection, because a total cannot be split across batches
+  safely; the UI says so.
+- **D-34 · An "OK" inspection clears "needs first test".** Attention/failed results do not.
+- **D-35 · Inspect flow order:** checklist → result → date → optional recount → notes → save; photos are
+  added on the confirmation screen right after saving (same upload path, so HEIC conversion applies),
+  which also shows the new next due. Checklist text is plain text: lines starting with `-`, `*`, `+` or
+  `1.` become tick boxes (not saved; they guide the person). No HTML/markdown rendering.
+- **D-36 · Sweep schedule.** The next_due sweep runs once at start-up and daily at `SWEEP_TIME` in the
+  server's time zone (`TZ`). It also recomputes points in the trash, so a restore is already correct.
+  `next_due` does not depend on "today", so the sweep is a consistency net, not what makes things overdue.
+- **D-37 · Retired items are left out** of overdue/due/expiring/rotate/restock lists. Items in the trash
+  and their points are left out everywhere; a point of a trashed item cannot be inspected.

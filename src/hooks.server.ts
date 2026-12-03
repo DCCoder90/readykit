@@ -6,11 +6,14 @@ import { svelteKitHandler, sveltekitCookies } from 'better-auth/svelte-kit';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { initApp } from '#lib/server/app.ts';
+import { startScheduler } from '#lib/server/scheduler.ts';
 
 const appPromise = () => initApp({ authPlugins: [sveltekitCookies(getRequestEvent)] });
 
 export const init: ServerInit = async () => {
-	await appPromise();
+	const app = await appPromise();
+	if (app.config.schedulerEnabled && !building)
+		startScheduler(app.svc, { sweepTime: app.config.sweepTime });
 };
 
 const handleApp: Handle = async ({ event, resolve }) => {

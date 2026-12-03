@@ -4,7 +4,6 @@
 	"app_tagline": "Preparedness inventory and inspections",
 	"welcome_title": "Welcome to readykit",
 	"welcome_body": "Track gear, batches and expiries, kits, recurring inspections and restock — on your own server.",
-
 	"action_add": "Add",
 	"action_delete": "Delete",
 	"action_edit": "Edit",
@@ -14,7 +13,6 @@
 	"back_home": "Back to home",
 	"breadcrumb": "Breadcrumb",
 	"error_title": "Something went wrong",
-
 	"err_not_found": "Not found, or you don't have access.",
 	"err_forbidden": "You don't have permission to do that.",
 	"err_unauthorized": "Please sign in.",
@@ -38,7 +36,6 @@
 	"err_cycle": "A location can't be placed inside itself.",
 	"err_invalid_credentials": "Wrong email or password.",
 	"err_internal": "Something went wrong. Please try again.",
-
 	"login_title": "Sign in",
 	"login_submit": "Sign in",
 	"login_with_sso": "Sign in with {provider}",
@@ -50,7 +47,6 @@
 	"register_have_account": "Already have an account? Sign in",
 	"password_hint": "(at least 8 characters)",
 	"logout": "Sign out",
-
 	"field_name": "Name",
 	"field_email": "Email",
 	"field_password": "Password",
@@ -90,7 +86,6 @@
 	"field_vendor": "Vendor",
 	"field_role": "Role",
 	"field_color": "Color",
-
 	"unit_system_metric": "Metric",
 	"unit_system_imperial": "Imperial (US)",
 	"precision_day": "Exact day",
@@ -102,14 +97,12 @@
 	"role_owner": "Owner",
 	"role_editor": "Editor",
 	"role_viewer": "Viewer",
-
 	"nav_main": "Main",
 	"nav_home": "Home",
 	"nav_locations": "Locations",
 	"nav_items": "Items",
 	"nav_more": "More",
 	"nav_search": "Search",
-
 	"collection_new_title": "New collection",
 	"collection_new_body": "A collection is one inventory — a household, a vehicle, a cabin. You can share it with other people.",
 	"collection_name_placeholder": "Home",
@@ -127,12 +120,7 @@
 	"admin_title": "Server administration",
 	"admin_registration_open": "Allow anyone to create an account",
 	"admin_open_food_facts": "Look up barcodes on Open Food Facts",
-
 	"dash_restock": "Needs restock",
-	"dash_recent": "Recently changed",
-	"dash_nothing": "Nothing here.",
-	"dash_empty_collection": "No items yet. Start by adding a location, then items.",
-
 	"locations_empty": "No locations yet.",
 	"location_add": "Add location",
 	"location_add_sub": "Add a location inside this one",
@@ -147,7 +135,6 @@
 	"location_delete": "Delete location",
 	"location_label": "Label code: {slug}",
 	"location_edit_title": "Edit {name}",
-
 	"item_add": "Add item",
 	"item_add_here": "Add item here",
 	"item_edit_title": "Edit {name}",
@@ -167,7 +154,6 @@
 	"tracking_batched_hint": "Each purchase is a batch with its own quantity and expiry. The quantity is the sum of the batches.",
 	"badge_restock": "Restock",
 	"badge_needs_first_test": "Needs first test",
-
 	"batches_title": "Batches",
 	"batches_empty": "No batches yet.",
 	"batch_add": "Add batch",
@@ -178,11 +164,9 @@
 	"batch_no_expiry": "No expiry",
 	"batch_acquired": "Acquired {date}",
 	"batch_opened": "Opened {date}",
-
 	"kit_contents": "Contents",
 	"kit_empty": "This kit is empty.",
 	"kit_add_content": "Add an item to this kit",
-
 	"attachments_title": "Photos and files",
 	"attachments_empty": "No photos or files.",
 	"attachment_upload": "Add photos or files",
@@ -196,7 +180,6 @@
 	"attachment_offline": "Offline",
 	"attachment_offline_on": "Keep offline",
 	"attachment_offline_off": "Don't keep offline",
-
 	"search_label": "Search",
 	"search_placeholder": "Search items, notes, tags…",
 	"search_submit": "Search",
@@ -205,13 +188,11 @@
 	"search_no_results": "Nothing found.",
 	"filter_any": "Any",
 	"filter_kits_only": "Kits only",
-
 	"taxonomy_title": "Categories and tags",
 	"categories_title": "Categories",
 	"tags_title": "Tags",
 	"taxonomy_empty": "None yet.",
 	"taxonomy_new_placeholder": "New name",
-
 	"history_title": "History",
 	"history_empty": "No changes recorded.",
 	"history_by": "by {name}",
@@ -228,7 +209,6 @@
 	"history_inspect": "Inspected",
 	"history_move": "Moved",
 	"history_purge": "Deleted permanently",
-
 	"trash_title": "Trash",
 	"trash_body": "Deleted things stay here until you restore them or delete them permanently.",
 	"trash_empty": "The trash is empty.",
@@ -244,5 +224,98 @@
 	"trash_type_kit_template": "Kit template",
 	"trash_type_group": "Group",
 	"trash_type_inspection_point": "Inspection point",
-	"trash_type_notifier": "Notifier"
+	"trash_type_notifier": "Notifier",
+	"dash_all_clear": "Nothing needs attention right now.",
+	"dash_overdue": "Overdue",
+	"dash_due_soon": "Due in the next {days} days",
+	"dash_expiring": "Expiring in the next {days} days",
+	"dash_rotate_soon": "Rotate soon",
+	"restock_below_min": "{qty} of {min} {unit}",
+	"batch_expired": "Expired {date}",
+	"due_overdue": "Overdue since {date}",
+	"due_today": "Due today",
+	"due_on": "Due {date}",
+	"due_nothing": "Nothing due",
+	"points_title": "Inspections",
+	"points_empty": "No inspection points. Add one for anything you check, test or charge regularly.",
+	"point_add": "Add inspection point",
+	"point_edit": "Edit inspection point",
+	"point_delete": "Delete inspection point",
+	"point_capped": "Capped at expiry",
+	"point_last_done": "Last done {date}",
+	"point_name_placeholder": "Test alarm",
+	"field_checklist": "Checklist",
+	"field_checklist_hint": "(one step per line, start steps with -)",
+	"field_interval": "Every",
+	"field_interval_unit": "Interval unit",
+	"field_cap_at_expiry": "Due no later than the earliest expiry",
+	"field_soon_window": "Due-soon window (days)",
+	"field_soon_window_hint": "(also used for expiring soon)",
+	"interval_none": "No repeat",
+	"interval_days": "Days",
+	"interval_months": "Months",
+	"interval_years": "Years",
+	"every_days": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "Every day",
+				"countPlural=other": "Every {count} days"
+			}
+		}
+	],
+	"every_months": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "Every month",
+				"countPlural=other": "Every {count} months"
+			}
+		}
+	],
+	"every_years": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "Every year",
+				"countPlural=other": "Every {count} years"
+			}
+		}
+	],
+	"inspect_action": "Inspect",
+	"inspect_title": "Inspect: {name}",
+	"inspections_title": "Inspection history",
+	"inspections_empty": "Not inspected yet.",
+	"inspection_result": "Result",
+	"result_ok": "OK",
+	"result_attention": "Needs attention",
+	"result_failed": "Failed",
+	"inspection_date": "Date",
+	"inspection_recount": "Recount",
+	"inspection_recount_hint": "(optional; now {count} {unit})",
+	"inspection_recount_batched": "This item is tracked in batches: the count is recorded with the inspection, but batch quantities are not changed. Adjust batches on the item page.",
+	"inspection_counted": "Counted {count} {unit}",
+	"inspection_save": "Save inspection",
+	"inspection_saved_title": "Inspection saved",
+	"inspection_next_due": "Next due {date}",
+	"inspection_done": "Done",
+	"inspection_counted_short": "counted {count}"
 }

@@ -6,6 +6,9 @@
 	import Attachments from '#lib/components/Attachments.svelte';
 	import HistoryList from '#lib/components/HistoryList.svelte';
 	import BatchFields from '#lib/components/BatchFields.svelte';
+	import DueBadge from '#lib/components/DueBadge.svelte';
+	import PointFields from '#lib/components/PointFields.svelte';
+	import { intervalText } from '#lib/labels.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -34,6 +37,11 @@
 	</div>
 	<div class="row">
 		{#if item.is_kit}<span class="badge">{m.item_kit_badge()}</span>{/if}
+		{#if data.points.length && data.points[0].next_due}<DueBadge
+				nextDue={data.points[0].next_due}
+				today={data.today}
+				soonDays={data.collection.digest_days}
+			/>{/if}
 		{#if item.status !== 'active'}<span class="badge">{statusLabel(item.status)}</span>{/if}
 		{#if item.restock_flag}<span class="badge due">{m.badge_restock()}</span>{/if}
 		{#if item.needs_first_test}<span class="badge due">{m.badge_needs_first_test()}</span>{/if}
@@ -145,6 +153,44 @@
 				</form>
 			</details>
 		{/if}
+	{/if}
+
+	<h2>{m.points_title()}</h2>
+	{#if data.points.length}
+		<ul class="list" data-testid="points">
+			{#each data.points as p (p.id)}
+				<li>
+					<div class="row spread">
+						<a href="{base}/items/{item.id}/points/{p.id}"><strong>{p.name}</strong></a>
+						<DueBadge
+							nextDue={p.next_due}
+							today={data.today}
+							soonDays={data.collection.digest_days}
+						/>
+					</div>
+					<div class="row spread">
+						<span class="small muted">
+							{intervalText(p.interval_value, p.interval_unit)}{#if p.last_done_on}
+								· {m.point_last_done({ date: fmtDate(p.last_done_on) })}{/if}
+						</span>
+						{#if data.canWrite}<a class="btn" href="{base}/items/{item.id}/points/{p.id}/inspect">
+								{m.inspect_action()}
+							</a>{/if}
+					</div>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="empty">{m.points_empty()}</p>
+	{/if}
+	{#if data.canWrite}
+		<details class="card">
+			<summary>{m.point_add()}</summary>
+			<form method="post" action="?/addPoint" use:enhance class="stack">
+				<PointFields idPrefix="new-point" />
+				<button class="primary" type="submit">{m.point_add()}</button>
+			</form>
+		</details>
 	{/if}
 
 	{#if item.is_kit}

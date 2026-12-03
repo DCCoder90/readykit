@@ -71,3 +71,38 @@ the upload endpoint checks `content-length` before reading the body and the serv
 (`services/attachments.ts` `uploadAttachment`); files are served with `sandbox` CSP + `nosniff`
 (`routes/c/[cid]/files/[aid]/+server.ts`). Found and fixed during e2e: typing before hydration was lost
 (D-29).
+
+## Phase 3 — Inspections ✅
+
+Checklist (PLAN.md › Phases 3, Rules › Next due, Screens 1, 3, 5):
+
+| Requirement                                                                                                                                    | Where                                                                                  | Tested by                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Inspection points (many per item, checklist, interval days/months/years or none, cap_at_expiry)                                                | `services/inspections.ts`, item page, `items/[id]/points/[pid]`                        | `integration/inspections.test.ts`; e2e `inspections.e2e.ts`                                               |
+| Stored `next_due`, one `recomputeDue`, called by every relevant write (inspection, point edit, batch add/edit/delete/restore, tracking switch) | `services/inspections.ts` `recomputeDue`, `services/hooks.ts`                          | `inspections.test.ts` › cap_at_expiry follows…, editing a point recomputes… (each asserts stored = fresh) |
+| Rules: never inspected → created date; last + interval; cap at earliest expiry; month clamping                                                 | `services/due.ts`                                                                      | `unit/due.test.ts`                                                                                        |
+| "Overdue" never stored, evaluated against the collection's today                                                                               | `services/due.ts` `dueState`, `services/dashboard.ts`                                  | `unit/due.test.ts`; dashboard test in Pacific/Auckland (date differs from UTC)                            |
+| Nightly sweep + stored = fresh consistency                                                                                                     | `services/inspections.ts` `sweepDue`, `src/lib/server/scheduler.ts`, `hooks.server.ts` | `inspections.test.ts` › the sweep repairs drifted values; `unit/scheduler.test.ts` (time zones, DST)      |
+| Inspect flow: checklist → result → recount → photos → save, new next due shown                                                                 | `items/[id]/points/[pid]/inspect`, `inspections/[iid]`                                 | e2e › inspection point: due on the dashboard, inspect flow…                                               |
+| Point history (each inspection with result, who, notes, count, photos)                                                                         | `items/[id]/points/[pid]`                                                              | e2e (same test)                                                                                           |
+| Dashboard: overdue / due soon / expiring / rotate soon / restock / needs first test                                                            | `services/dashboard.ts`, `routes/c/[cid]/+page.svelte`                                 | `inspections.test.ts` › dashboard lists; e2e › expired and expiring batches…                              |
+| Roles on inspections                                                                                                                           | `assertWrite` in services; inspect page 403 for viewers                                | `inspections.test.ts` › viewers cannot…                                                                   |
+
+Not in phase 3 by plan: kit status on the dashboard (phase 4), pinned group tiles (phase 5).
+
+Deviations: none from the plan. New decisions D-30…D-37.
+
+Test counts (phase 3): unit 33 · int-sqlite 80 · int-postgres 80 · e2e 16 × 2 DBs (incl. setup).
+
+Code review (`/code-review` medium, on the phase-3 diff) — 6 findings:
+
+| Finding                                                                           | Outcome                                                                                                      |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Recount changed stock without running the stock hook                              | fixed (`inspections.ts` calls `afterStockChange`); test › a recount runs the stock hook                      |
+| Collection time-zone change left never-inspected `next_due` stale until the sweep | fixed (`collections.ts` → `recomputeDueForCollection`); test › changing the collection time zone…            |
+| Point update/delete actions trusted the URL's item id                             | fixed (`pointOfRoute` → 404); e2e › point actions only work under the point's own item                       |
+| Inspect history entries showed no result/point                                    | fixed (`HistoryList.svelte` summary line); e2e asserts "Test alarm · OK"                                     |
+| Daily timer could fire twice for one slot / overlap the start-up sweep            | fixed (`scheduler.ts`: next run from the fired slot, `exclusive()`); `unit/scheduler.test.ts` › daily runner |
+| Point restore "recomputes twice"                                                  | no change: it runs `recomputeDue` once; a point restore does not change stock, so no stock hook              |
+
+Coverage (lines): services 93.4% on the SQLite run and 93.4% on the Postgres run.

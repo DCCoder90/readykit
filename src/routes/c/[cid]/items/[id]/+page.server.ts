@@ -3,6 +3,8 @@ import { deleteItem, getItemDetail, listItems } from '#lib/server/services/items
 import { addBatch, deleteBatch, listBatches, updateBatch } from '#lib/server/services/batches.ts';
 import { listAttachments } from '#lib/server/services/attachments.ts';
 import { listHistory } from '#lib/server/services/history.ts';
+import { createPoint, listPoints } from '#lib/server/services/inspections.ts';
+import { todayIn } from '#lib/server/services/time.ts';
 import { itemAmount, toSystem } from '#lib/server/services/units.ts';
 import { act, collectionAccess, formObject, guard } from '#lib/server/web.ts';
 import { attachmentActions } from '#lib/server/actions.ts';
@@ -30,7 +32,9 @@ export const load: PageServerLoad = async (event) => {
 		total: amount ? toSystem(amount.amount, amount.unit, access.unitSystem) : null,
 		contents: item.is_kit ? await listItems(svc, access, { parentItemId: id }) : [],
 		attachments: await listAttachments(svc, access, 'item', id),
-		history: await listHistory(svc, access, { entityId: id, limit: 50 })
+		history: await listHistory(svc, access, { entityId: id, limit: 50 }),
+		points: await listPoints(svc, access, id),
+		today: todayIn(access.timezone, svc.now())
 	};
 };
 
@@ -43,6 +47,15 @@ export const actions: Actions = {
 		const r = await act(() => deleteItem(event.locals.app.svc, access, event.params.id));
 		if (!r.ok) return r.failure;
 		redirect(303, `/c/${access.collectionId}/items`);
+	},
+	addPoint: async (event) => {
+		const access = await collectionAccess(event);
+		const values = await v(event);
+		const r = await act(
+			() => createPoint(event.locals.app.svc, access, event.params.id, values),
+			values
+		);
+		return r.ok ? { ok: true } : r.failure;
 	},
 	addBatch: async (event) => {
 		const access = await collectionAccess(event);

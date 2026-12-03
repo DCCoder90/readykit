@@ -33,6 +33,18 @@
 				<option value="imperial">{m.unit_system_imperial()}</option>
 			</select>
 		</div>
+		<div class="field">
+			<label for="digest_days">
+				{m.field_soon_window()} <span class="hint">{m.field_soon_window_hint()}</span>
+			</label>
+			<input
+				id="digest_days"
+				name="digest_days"
+				inputmode="numeric"
+				required
+				defaultValue={String(data.collection.digest_days)}
+			/>
+		</div>
 		<button class="primary" type="submit">{m.action_save()}</button>
 	</form>
 

@@ -10,15 +10,18 @@ import { recordHistory } from './history.ts';
 import { descendantIds, restoreItem } from './items.ts';
 import { reindexItem, reindexItems } from './search.ts';
 import { afterStockChange } from './hooks.ts';
+import { recomputeDue } from './inspections.ts';
 
-export type TrashType = 'item' | 'location' | 'batch' | 'attachment' | 'category' | 'tag';
+export type TrashType =
+	'item' | 'location' | 'batch' | 'attachment' | 'category' | 'tag' | 'inspection_point';
 export const TRASH_TYPES: TrashType[] = [
 	'item',
 	'location',
 	'batch',
 	'attachment',
 	'category',
-	'tag'
+	'tag',
+	'inspection_point'
 ];
 
 export interface TrashEntry {
@@ -138,16 +141,42 @@ export async function listTrash(svc: Svc, access: Access): Promise<TrashEntry[]>
 				contents: 0
 			});
 	}
+	const points = await svc.db
+		.selectFrom('inspection_points as p')
+		.innerJoin('items as i', 'i.id', 'p.item_id')
+		.select([
+			'p.id',
+			'p.name',
+			'p.deleted_at',
+			'i.name as item_name',
+			'i.deleted_at as item_deleted'
+		])
+		.where('p.collection_id', '=', c)
+		.where('p.deleted_at', 'is not', null)
+		.execute();
+	for (const p of points) {
+		if (p.item_deleted) continue; // goes with the item
+		out.push({
+			type: 'inspection_point',
+			id: p.id,
+			name: p.name,
+			deleted_at: p.deleted_at as string,
+			context: p.item_name,
+			contents: 0
+		});
+	}
 	return out.sort((a, b) => b.deleted_at.localeCompare(a.deleted_at));
 }
 
-type SimpleTable = 'locations' | 'batches' | 'attachments' | 'categories' | 'tags';
+type SimpleTable =
+	'locations' | 'batches' | 'attachments' | 'categories' | 'tags' | 'inspection_points';
 const TABLE: Record<Exclude<TrashType, 'item'>, SimpleTable> = {
 	location: 'locations',
 	batch: 'batches',
 	attachment: 'attachments',
 	category: 'categories',
-	tag: 'tags'
+	tag: 'tags',
+	inspection_point: 'inspection_points'
 };
 
 async function trashed(svc: Svc, access: Access, table: SimpleTable, id: string) {
@@ -184,7 +213,7 @@ export async function restoreFromTrash(
 				if (p?.deleted_at) throw new AppError('conflict', 'restore the parent location first');
 			}
 		}
-		if (type === 'batch') {
+		if (type === 'batch' || type === 'inspection_point') {
 			const itemId = (before as { item_id: string }).item_id;
 			const i = await s.db
 				.selectFrom('items')
@@ -207,6 +236,7 @@ export async function restoreFromTrash(
 			await reindexItem(s, itemId);
 			await afterStockChange(s, access, itemId);
 		}
+		if (type === 'inspection_point') await recomputeDue(s, id);
 		if (type === 'category') {
 			await reindexItems(
 				s,
@@ -364,6 +394,13 @@ export async function purgeFromTrash(
 				.execute();
 			await s.db.deleteFrom('categories').where('id', '=', id).execute();
 			await reindexItems(s, affected);
+		} else if (type === 'inspection_point') {
+			const inspIds = (
+				await s.db.selectFrom('inspections').select('id').where('point_id', '=', id).execute()
+			).map((r) => r.id);
+			k = await purgeAttachmentsOf(s.db, inspIds);
+			if (inspIds.length) await s.db.deleteFrom('inspections').where('id', 'in', inspIds).execute();
+			await s.db.deleteFrom('inspection_points').where('id', '=', id).execute();
 		} else if (type === 'tag') {
 			await s.db.deleteFrom('item_tags').where('tag_id', '=', id).execute();
 			await s.db.deleteFrom('tags').where('id', '=', id).execute();

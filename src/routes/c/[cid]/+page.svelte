@@ -1,9 +1,19 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import { fmtDate, fmtNumber } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const base = $derived(`/c/${data.collection.id}`);
+	const d = $derived(data.dash);
+	const empty = $derived(
+		!d.overdue.length &&
+			!d.dueSoon.length &&
+			!d.expiring.length &&
+			!d.rotateSoon.length &&
+			!d.restock.length &&
+			!d.needsFirstTest.length
+	);
 </script>
 
 <svelte:head><title>{data.collection.name} · {m.app_name()}</title></svelte:head>
@@ -22,25 +32,114 @@
 		</div>
 	{/if}
 
-	<section>
-		<h2>{m.dash_restock()}</h2>
-		{#if data.restock.length}
-			<ul class="list">
-				{#each data.restock as i (i.id)}<li>
-						<a class="rowlink" href="{base}/items/{i.id}">{i.name}</a>
-					</li>{/each}
-			</ul>
-		{:else}<p class="empty">{m.dash_nothing()}</p>{/if}
-	</section>
+	{#if empty}<p class="empty" data-testid="all-clear">{m.dash_all_clear()}</p>{/if}
 
-	<section>
-		<h2>{m.dash_recent()}</h2>
-		{#if data.recent.length}
+	{#if d.overdue.length}
+		<section aria-labelledby="h-overdue" data-testid="dash-overdue">
+			<h2 id="h-overdue">
+				{m.dash_overdue()} <span class="badge overdue">{d.overdue.length}</span>
+			</h2>
 			<ul class="list">
-				{#each data.recent as i (i.id)}<li>
+				{#each d.overdue as r (r.point_id)}
+					<li>
+						<a class="rowlink" href="{base}/items/{r.item_id}/points/{r.point_id}">
+							<span>{r.item_name} · {r.point_name}</span><span class="badge overdue">
+								{fmtDate(r.next_due)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	{#if d.dueSoon.length}
+		<section aria-labelledby="h-soon" data-testid="dash-due-soon">
+			<h2 id="h-soon">{m.dash_due_soon({ days: d.soonDays })}</h2>
+			<ul class="list">
+				{#each d.dueSoon as r (r.point_id)}
+					<li>
+						<a class="rowlink" href="{base}/items/{r.item_id}/points/{r.point_id}">
+							<span>{r.item_name} · {r.point_name}</span>
+							<span class="badge due">
+								{r.state === 'due' ? m.due_today() : fmtDate(r.next_due)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	{#if d.expiring.length}
+		<section aria-labelledby="h-exp" data-testid="dash-expiring">
+			<h2 id="h-exp">{m.dash_expiring({ days: d.soonDays })}</h2>
+			<ul class="list">
+				{#each d.expiring as b (b.batch_id)}
+					<li>
+						<a class="rowlink" href="{base}/items/{b.item_id}">
+							<span>{b.item_name} · {fmtNumber(b.quantity)} {b.unit}</span>
+							<span class="badge {b.expired ? 'expired' : 'due'}">
+								{b.expired
+									? m.batch_expired({ date: fmtDate(b.effective_expiry) })
+									: fmtDate(b.effective_expiry)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	{#if d.rotateSoon.length}
+		<section aria-labelledby="h-rot" data-testid="dash-rotate">
+			<h2 id="h-rot">{m.dash_rotate_soon()}</h2>
+			<ul class="list">
+				{#each d.rotateSoon as b (b.batch_id)}
+					<li>
+						<a class="rowlink" href="{base}/items/{b.item_id}">
+							<span>{b.item_name} · {fmtNumber(b.quantity)} {b.unit}</span><span class="badge">
+								{fmtDate(b.effective_expiry)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	{#if d.restock.length}
+		<section aria-labelledby="h-restock" data-testid="dash-restock">
+			<h2 id="h-restock">{m.dash_restock()}</h2>
+			<ul class="list">
+				{#each d.restock as i (i.id)}
+					<li>
+						<a class="rowlink" href="{base}/items/{i.id}">
+							<span>{i.name}</span>
+							<span class="small muted">
+								{i.reason === 'below_min'
+									? m.restock_below_min({
+											qty: fmtNumber(i.qty),
+											min: fmtNumber(i.min_quantity),
+											unit: i.unit
+										})
+									: (i.note ?? m.badge_restock())}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	{#if d.needsFirstTest.length}
+		<section aria-labelledby="h-first" data-testid="dash-first-test">
+			<h2 id="h-first">{m.badge_needs_first_test()}</h2>
+			<ul class="list">
+				{#each d.needsFirstTest as i (i.id)}<li>
 						<a class="rowlink" href="{base}/items/{i.id}">{i.name}</a>
 					</li>{/each}
 			</ul>
-		{:else}<p class="empty">{m.dash_empty_collection()}</p>{/if}
-	</section>
+		</section>
+	{/if}
 </main>

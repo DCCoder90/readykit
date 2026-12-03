@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { fmtDateTime } from '#lib/format.ts';
+	import { fmtDate, fmtDateTime } from '#lib/format.ts';
+	import { resultText } from '#lib/labels.ts';
 	import { toText } from '#lib/text.ts';
 
 	interface Entry {
@@ -40,6 +41,18 @@
 			move: m.history_move(),
 			purge: m.history_purge()
 		})[a] ?? a;
+	const inspectSummary = (e: Entry) => {
+		const a = e.after ?? {};
+		const parts = [
+			toText(a.point),
+			a.result ? resultText(toText(a.result)) : '',
+			a.performed_on ? fmtDate(toText(a.performed_on)) : ''
+		];
+		if (a.quantity_counted !== null && a.quantity_counted !== undefined)
+			parts.push(m.inspection_counted_short({ count: toText(a.quantity_counted) }));
+		if (a.next_due) parts.push(m.inspection_next_due({ date: fmtDate(toText(a.next_due)) }));
+		return parts.filter(Boolean).join(' · ');
+	};
 	const title = (e: Entry) =>
 		toText(e.after?.name ?? e.before?.name ?? e.after?.filename ?? e.before?.filename);
 </script>
@@ -55,6 +68,9 @@
 					</strong>
 					<span class="small muted">{fmtDateTime(e.at, timezone)}</span>
 				</div>
+				{#if e.action === 'inspect'}<div class="small" data-testid="inspect-summary">
+						{inspectSummary(e)}
+					</div>{/if}
 				{#if e.user_name}<div class="small muted">{m.history_by({ name: e.user_name })}</div>{/if}
 				{#if changes(e).length}
 					<details>
