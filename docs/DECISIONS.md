@@ -76,3 +76,36 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   checks and absolute URLs), so users set one variable, then starts `build/index.js`.
 - **D-18 · Container runs as the `node` user (uid 1000)** with `/data` as the only volume (SQLite file,
   local attachments, generated auth secret).
+
+## Phase 2 — Core
+
+- **D-19 · Served from the root of its own origin.** No `paths.base` support; links are plain hrefs
+  (the `svelte/no-navigation-without-resolve` lint rule is off for that reason). Run it on its own
+  host name behind a reverse proxy.
+- **D-20 · Accounts and registration.** The first account created on an empty server becomes the
+  instance admin. After that, sign-up is closed unless the admin turns on "Allow anyone to create an
+  account" (instance setting, default off). Collection owners add members by the email of an existing
+  account; there are no email invitations (no mail server in v1).
+- **D-21 · Generated auth secret.** If `AUTH_SECRET` is unset, a random secret is generated on first start
+  and kept in `DATA_DIR/auth-secret` (mode 600), so `docker run -v data:/data` works and sessions survive
+  restarts.
+- **D-22 · Non-members get 404, not 403.** A collection you are not a member of is indistinguishable from
+  one that does not exist (pages, files, actions). Members without the needed role get 403.
+- **D-23 · Attachments allow-list:** JPEG, PNG, WebP, GIF, PDF and plain text (`.txt`/`.md`), detected
+  from the file's bytes, not its name or declared type. The server refuses HEIC (415): the browser
+  converts HEIC/HEIF to JPEG (`heic-to`, loaded only when needed) and downscales photos to a 2048 px long
+  edge before upload. Thumbnails (320 px JPEG) are made on the server with `sharp`. The first photo of an
+  owner becomes its main photo. Files are served with `Content-Security-Policy: sandbox` and `nosniff`.
+- **D-24 · Location delete requires an empty location** (no live sub-locations or items):
+  `location_not_empty`. Things are never silently re-parented.
+- **D-25 · Restore requires a live parent.** An item inside a trashed kit or location, or a batch of a
+  trashed item, cannot be restored on its own (restore the parent first). Kit contents trashed together
+  with their kit (same `deleted_at`) are listed under the kit and come back with it.
+- **D-26 · Purge semantics.** Purge is a hard delete from the trash; it also deletes the stored files after
+  the transaction commits. A location can only be purged once nothing (live or trashed) references it.
+  Purging a batch keeps usage rows (their `batch_id` becomes null); purging a category clears it on items.
+- **D-27 · Tracking switch.** Simple → batched turns the current quantity into one initial batch (no
+  dates). Batched → simple sums the live batches into the quantity and moves the batches to the trash.
+- **D-28 · Items may be "not placed yet"** (no location and not in a kit), e.g. while on order.
+- **D-29 · Forms work before hydration.** Text inputs use `defaultValue`, so text typed before the page's
+  JavaScript has loaded survives hydration (found by e2e on fast typing; slow phones would hit it too).

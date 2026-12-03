@@ -22,7 +22,8 @@
 		"test:coverage": "vitest run --coverage",
 		"test:e2e": "playwright test",
 		"gate": "npm run check && npm run lint && npm run test:coverage && npm run build && npm run test:e2e",
-		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy baseLocale"
+		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy baseLocale",
+		"coverage:report": "node scripts/coverage-report.js"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

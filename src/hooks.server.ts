@@ -1,10 +1,44 @@
-import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
+import { sequence } from '@sveltejs/kit/hooks';
+import { building } from '$app/env';
+import { getRequestEvent } from '$app/server';
+import { svelteKitHandler, sveltekitCookies } from 'better-auth/svelte-kit';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
-import { getApp } from '#lib/server/app.ts';
+import { initApp } from '#lib/server/app.ts';
+
+const appPromise = () => initApp({ authPlugins: [sveltekitCookies(getRequestEvent)] });
 
 export const init: ServerInit = async () => {
-	await getApp();
+	await appPromise();
+};
+
+const handleApp: Handle = async ({ event, resolve }) => {
+	const app = await appPromise();
+	event.locals.app = app;
+	event.locals.user = null;
+	event.locals.sessionId = null;
+	const session = await app.auth.api
+		.getSession({ headers: event.request.headers })
+		.catch(() => null);
+	if (session) {
+		const extra = await app.svc.db
+			.selectFrom('users')
+			.select(['unit_system', 'is_instance_admin'])
+			.where('id', '=', session.user.id)
+			.executeTakeFirst();
+		if (extra) {
+			event.locals.user = {
+				id: session.user.id,
+				name: session.user.name,
+				email: session.user.email,
+				unit_system: extra.unit_system,
+				is_instance_admin: !!extra.is_instance_admin
+			};
+			event.locals.sessionId = session.session.id;
+		}
+	}
+	return svelteKitHandler({ event, resolve, auth: app.auth, building });
 };
 
 const handleParaglide: Handle = ({ event, resolve }) =>
@@ -20,4 +54,19 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		);
 	});
 
-export const handle: Handle = handleParaglide;
+export const handle: Handle = sequence(handleApp, handleParaglide);
+
+export const handleError: HandleServerError = (input) => {
+	if (input.kind === 'app') return input.error;
+	if (input.kind === 'framework' || input.kind === 'validation') {
+		const code =
+			input.error.status === 404
+				? 'not_found'
+				: input.error.status === 403
+					? 'forbidden'
+					: 'validation';
+		return { message: code, code };
+	}
+	console.error(input.error);
+	return { message: 'internal', code: 'internal' };
+};

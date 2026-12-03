@@ -34,3 +34,4 @@ project.inlang/cache/
 /playwright-report
 /test-results
 /tests/e2e/.data
+/coverage-*

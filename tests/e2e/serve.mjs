@@ -7,6 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { randomBytes } from 'node:crypto';
 
 const [kind, port] = process.argv.slice(2);
 const root = path.resolve('tests/e2e/.data', kind);
@@ -20,7 +21,7 @@ const env = {
 	HOST: '127.0.0.1',
 	APP_URL: `http://localhost:${port}`,
 	DATA_DIR: root,
-	AUTH_SECRET: 'e2e-secret-e2e-secret-e2e-secret',
+	AUTH_SECRET: randomBytes(32).toString('base64url'),
 	SCHEDULER_ENABLED: 'false',
 	E2E: '1'
 };

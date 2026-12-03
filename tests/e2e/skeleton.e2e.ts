@@ -1,9 +1,9 @@
 import { expect, test } from './fixtures';
 
-test('home page renders translated text from the message catalog', async ({ page }) => {
-	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome to readykit');
-	await expect(page).toHaveTitle('readykit');
+test('pages render translated text from the message catalog', async ({ page }) => {
+	await page.goto('/login');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
+	await expect(page).toHaveTitle('Sign in · readykit');
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 

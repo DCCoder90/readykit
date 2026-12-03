@@ -1,0 +1,192 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { m } from '#lib/paraglide/messages.js';
+	import { fmtDate, fmtDatePrecision, fmtMoney, fmtNumber } from '#lib/format.ts';
+	import FormError from '#lib/components/FormError.svelte';
+	import Attachments from '#lib/components/Attachments.svelte';
+	import HistoryList from '#lib/components/HistoryList.svelte';
+	import BatchFields from '#lib/components/BatchFields.svelte';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	const base = $derived(`/c/${data.collection.id}`);
+	const item = $derived(data.item);
+	const statusLabel = (s: string) =>
+		s === 'on_order'
+			? m.status_on_order()
+			: s === 'retired'
+				? m.status_retired()
+				: m.status_active();
+</script>
+
+<svelte:head><title>{item.name} · {data.collection.name}</title></svelte:head>
+
+<main class="page">
+	<nav class="breadcrumb" aria-label={m.breadcrumb()}>
+		{#each data.locationPath as p (p.id)}
+			<a href="{base}/locations/{p.id}">{p.name}</a><!-- i18n-ignore --> ›
+		{/each}
+		{#if data.parent}<a href="{base}/items/{data.parent.id}">{data.parent.name}</a>{/if}
+	</nav>
+	<div class="row spread">
+		<h1>{item.name}</h1>
+		{#if data.canWrite}<a class="btn" href="{base}/items/{item.id}/edit">{m.action_edit()}</a>{/if}
+	</div>
+	<div class="row">
+		{#if item.is_kit}<span class="badge">{m.item_kit_badge()}</span>{/if}
+		{#if item.status !== 'active'}<span class="badge">{statusLabel(item.status)}</span>{/if}
+		{#if item.restock_flag}<span class="badge due">{m.badge_restock()}</span>{/if}
+		{#if item.needs_first_test}<span class="badge due">{m.badge_needs_first_test()}</span>{/if}
+		{#if data.category}<span class="badge">{data.category.name}</span>{/if}
+		{#each data.tags as t (t.id)}<span class="badge" style:background={t.color ?? undefined}>
+				{t.name}
+			</span>{/each}
+	</div>
+	<FormError error={form?.error} issues={form?.issues} />
+
+	<div class="card stack">
+		<div class="row spread">
+			<span class="muted">{m.field_quantity()}</span>
+			<strong data-testid="item-qty">{fmtNumber(data.qty, 3)} {item.unit}</strong>
+		</div>
+		{#if data.size}
+			<div class="row spread">
+				<span class="muted">{m.field_size()}</span>
+				<span>{fmtNumber(data.size.amount)} {data.size.unit}</span>
+			</div>
+		{/if}
+		{#if data.total}
+			<div class="row spread">
+				<span class="muted">{m.item_total_amount()}</span>
+				<strong data-testid="item-total">
+					{fmtNumber(data.total.amount)}
+					{data.total.unit}
+				</strong>
+			</div>
+		{/if}
+		{#if item.min_quantity !== null}
+			<div class="row spread">
+				<span class="muted">{m.field_min_quantity()}</span><span>
+					{fmtNumber(item.min_quantity)}
+				</span>
+			</div>
+		{/if}
+		{#if item.purpose}<p><strong>{m.field_purpose()}</strong>: {item.purpose}</p>{/if}
+		{#if item.restock_flag && item.restock_reason}<p class="small">
+				{m.field_restock_reason()}: {item.restock_reason}
+			</p>{/if}
+		{#if item.notes}<p class="notes">{item.notes}</p>{/if}
+	</div>
+
+	{#if item.tracking === 'batched'}
+		<h2>{m.batches_title()}</h2>
+		{#if data.batches.length}
+			<ul class="list" data-testid="batches">
+				{#each data.batches as b (b.id)}
+					<li>
+						<div class="row spread">
+							<strong>{fmtNumber(b.quantity, 3)} {item.unit}</strong>
+							<span>
+								{#if b.effective_expiry}{m.batch_expires({
+										date: fmtDate(b.effective_expiry)
+									})}{#if !b.printed_expiry}
+										<span class="badge">
+											{m.batch_estimated()}
+										</span>{/if}{:else}<span class="muted">{m.batch_no_expiry()}</span>{/if}
+							</span>
+						</div>
+						<div class="small muted">
+							{#if b.acquired_on}{m.batch_acquired({
+									date: fmtDatePrecision(b.acquired_on, b.acquired_precision)
+								})}{/if}
+							{#if b.opened_on}
+								· {m.batch_opened({ date: fmtDate(b.opened_on) })}{/if}
+							{#if b.price !== null}
+								· {fmtMoney(b.price, b.currency)}{/if}
+							{#if b.vendor}
+								· {b.vendor}{/if}
+						</div>
+						{#if b.notes}<div class="small">{b.notes}</div>{/if}
+						{#if data.canWrite}
+							<details>
+								<summary class="small">{m.batch_edit()}</summary>
+								<form method="post" action="?/updateBatch" use:enhance class="stack">
+									<input type="hidden" name="batch_id" value={b.id} />
+									<BatchFields values={b} idPrefix="b-{b.id}" />
+									<div class="actions">
+										<button class="primary" type="submit">{m.action_save()}</button>
+									</div>
+								</form>
+								<form method="post" action="?/deleteBatch" use:enhance>
+									<input type="hidden" name="batch_id" value={b.id} />
+									<button class="danger" type="submit">{m.batch_delete()}</button>
+								</form>
+								<Attachments
+									collectionId={data.collection.id}
+									ownerType="batch"
+									ownerId={b.id}
+									attachments={data.batchAttachments[b.id] ?? []}
+									canWrite={data.canWrite}
+								/>
+							</details>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="empty">{m.batches_empty()}</p>
+		{/if}
+		{#if data.canWrite}
+			<details class="card">
+				<summary>{m.batch_add()}</summary>
+				<form method="post" action="?/addBatch" use:enhance class="stack">
+					<BatchFields idPrefix="new-batch" />
+					<button class="primary" type="submit">{m.batch_add()}</button>
+				</form>
+			</details>
+		{/if}
+	{/if}
+
+	{#if item.is_kit}
+		<h2>{m.kit_contents()}</h2>
+		{#if data.contents.length}
+			<ul class="list">
+				{#each data.contents as c (c.id)}
+					<li>
+						<a class="rowlink" href="{base}/items/{c.id}">
+							<span>{c.name}</span><span class="num">{fmtNumber(c.qty)} {c.unit}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="empty">{m.kit_empty()}</p>
+		{/if}
+		{#if data.canWrite}<p>
+				<a class="btn" href="{base}/items/new?kit={item.id}">{m.kit_add_content()}</a>
+			</p>{/if}
+	{/if}
+
+	<Attachments
+		collectionId={data.collection.id}
+		ownerType="item"
+		ownerId={item.id}
+		attachments={data.attachments}
+		canWrite={data.canWrite}
+	/>
+
+	<h2>{m.history_title()}</h2>
+	<HistoryList entries={data.history} timezone={data.collection.timezone} />
+
+	{#if data.canWrite}
+		<form method="post" action="?/delete" use:enhance class="actions">
+			<button class="danger" type="submit">{m.item_delete()}</button>
+		</form>
+	{/if}
+</main>
+
+<style>
+	.notes {
+		white-space: pre-wrap;
+	}
+</style>

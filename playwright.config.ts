@@ -30,8 +30,16 @@ export default defineConfig<{ dbKind: 'sqlite' | 'postgres' }>({
 		timeout: 120_000,
 		stdout: 'pipe' as const
 	})),
-	projects: DBS.map((d) => ({
-		name: d.name,
-		use: { baseURL: `http://localhost:${d.port}`, dbKind: d.name }
-	}))
+	projects: DBS.flatMap((d) => [
+		{
+			name: `setup-${d.name}`,
+			testMatch: '**/*.e2e-setup.ts',
+			use: { baseURL: `http://localhost:${d.port}`, dbKind: d.name }
+		},
+		{
+			name: d.name,
+			dependencies: [`setup-${d.name}`],
+			use: { baseURL: `http://localhost:${d.port}`, dbKind: d.name }
+		}
+	])
 });

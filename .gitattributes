@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.heic binary
+*.jpg binary
+*.png binary
