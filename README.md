@@ -245,6 +245,21 @@ and, when a signing secret is set, `X-Readykit-Signature: sha256=<hex HMAC-SHA25
 
 ntfy and Apprise get a short Markdown version of the same digest.
 
+## Keyboard shortcuts
+
+| Keys                      | What it does                                                  |
+| ------------------------- | ------------------------------------------------------------- |
+| `Ctrl K` (`⌘ K` on a Mac) | Open quick find (also `/` when you are not typing in a field) |
+| `↑` `↓`, `Home` `End`     | Move through the results                                      |
+| `Enter`                   | Open the highlighted result or run the action                 |
+| `Ctrl Enter`              | Show every matching item on the items list                    |
+| `Esc`                     | Close quick find                                              |
+
+Quick find looks through items and kits (an exact barcode comes first), locations, kit
+templates, groups, categories and tags, and jumps to any page or action (new item, new location,
+scan, shopping, light/dark). On a phone, the search icon in the header opens it. Without
+JavaScript the same buttons lead to the items list.
+
 ## REST API
 
 Create a token under **Settings › API tokens**. A token belongs to one collection, is either **read

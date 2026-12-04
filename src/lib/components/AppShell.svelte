@@ -4,6 +4,7 @@
 	import TopBar from './TopBar.svelte';
 	import BottomNav from './BottomNav.svelte';
 	import Sidebar from './Sidebar.svelte';
+	import CommandPalette from './CommandPalette.svelte';
 	import { currentNavId, type NavContext } from '#lib/nav.ts';
 	import type { Prefs } from '#lib/prefs.ts';
 
@@ -46,6 +47,7 @@
 	</div>
 	{#if data.collection}<BottomNav collectionId={data.collection.id} />{/if}
 </div>
+<CommandPalette {ctx} canWrite={data.canWrite} />
 
 <style>
 	.shell-body {

@@ -802,5 +802,48 @@
 	"items_export_csv": "Export CSV",
 	"items_capped": "Only the first {count} are shown. Narrow the filters to see the rest.",
 	"items_in_kit": "In {kit}",
-	"items_chip_pair": "{label}: {value}"
+	"items_chip_pair": "{label}: {value}",
+	"palette_title": "Quick find",
+	"palette_input": "Jump to",
+	"palette_placeholder": "Find items, places and pages…",
+	"palette_results": "Results",
+	"palette_group_items": "Items",
+	"palette_group_locations": "Locations",
+	"palette_group_templates": "Templates",
+	"palette_group_groups": "Groups",
+	"palette_group_categories": "Categories",
+	"palette_group_tags": "Tags",
+	"palette_group_actions": "Actions",
+	"palette_group_pages": "Pages",
+	"palette_kit": "Kit",
+	"palette_barcode": "Barcode match",
+	"palette_all": "All items matching “{q}”",
+	"palette_looking": "Looking…",
+	"palette_none": "No matches for “{q}”.",
+	"palette_offline": "You're offline, so only pages are listed.",
+	"palette_offline_link": "Open the offline view",
+	"palette_failed": "Matches could not be loaded.",
+	"palette_hint_move": "move",
+	"palette_hint_open": "open",
+	"palette_hint_all": "all matches",
+	"palette_hint_close": "close",
+	"palette_key_enter": "Enter",
+	"palette_key_all": "Ctrl Enter",
+	"palette_key_esc": "Esc",
+	"palette_close": "Close",
+	"palette_count": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 match",
+				"countPlural=other": "{count} matches"
+			}
+		}
+	]
 }

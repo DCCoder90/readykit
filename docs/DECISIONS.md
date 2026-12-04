@@ -454,3 +454,17 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   shows items, so the numbers can differ. Search results are capped by `searchItemIds` before the
   other filters apply, so a broad search combined with an attention filter can miss matches beyond
   the cap.
+- **D-99 · Command palette: its own endpoint, and its keys.** Quick find calls
+  `GET /c/<id>/search.json` with the browser session, like the CSV export; it is not under
+  `/api/v1`, has no OpenAPI entry and no token access, because its shape (mixed record kinds with
+  ready-made links) serves the palette and may change with it. Items and kits use the search
+  engine; the smaller lists (locations, templates, groups, categories, tags) are loaded and matched
+  in JS with the engines' own normalisation and AND/prefix rule, so both databases return the same
+  results. An exact barcode match comes first. Keys: Ctrl+K and Cmd+K toggle it from anywhere
+  (taken over from the browser, as most web apps do); `/` opens it only when focus is not in a
+  field; in the palette, arrows, Home and End move the active option (Home/End are taken from the
+  text caret on purpose), Enter opens it and Ctrl/Cmd+Enter opens the full items list for the
+  query. The trigger links keep their `href`, so without JavaScript they still reach the items
+  list. A native `<dialog>` with `showModal()` gives the focus trap, inert background and Esc; focus
+  returns to where it was. Enter pressed before the debounced results arrive waits for them and
+  opens the first result.

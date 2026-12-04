@@ -11,6 +11,7 @@ import { newId } from '../ids.ts';
 import { assertRead, assertWrite, nowIso, tx, type Access, type Svc } from './context.ts';
 import { recordHistory } from './history.ts';
 import { getItem } from './items.ts';
+import { reindexItem } from './search.ts';
 import { optText, parse } from './validate.ts';
 
 export type Barcode = Row<'item_barcodes'>;
@@ -100,6 +101,8 @@ export async function addBarcode(
 		};
 		await s.db.insertInto('item_barcodes').values(row).execute();
 		await recordHistory(s, access, 'barcode', row.id, 'create', null, row);
+		// the code is part of the item's search text
+		await reindexItem(s, row.item_id);
 		return row;
 	});
 }
@@ -117,5 +120,6 @@ export async function removeBarcode(svc: Svc, access: Access, id: string): Promi
 		if (!before) throw new AppError('not_found', 'barcode not found');
 		await s.db.deleteFrom('item_barcodes').where('id', '=', id).execute();
 		await recordHistory(s, access, 'barcode', id, 'delete', before, null);
+		await reindexItem(s, before.item_id);
 	});
 }

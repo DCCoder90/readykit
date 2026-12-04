@@ -11,6 +11,9 @@ import type { DB } from '../db/schema.ts';
 import type { DialectName } from '../db/kysely.ts';
 import { SqliteFts5Search } from './sqlite-fts5.ts';
 import { PostgresFtsSearch } from './postgres-fts.ts';
+import { normalizeText } from '../../text.ts';
+
+export { normalizeText, queryTokens } from '../../text.ts';
 
 export interface SearchDoc {
 	itemId: string;
@@ -26,19 +29,6 @@ export interface SearchProvider {
 	remove(db: Kysely<DB>, itemId: string): Promise<void>;
 	/** Item ids in the collection matching every token of `query`, best first. */
 	query(db: Kysely<DB>, collectionId: string, query: string, limit: number): Promise<string[]>;
-}
-
-export function normalizeText(s: string): string {
-	return s
-		.normalize('NFKD')
-		.replace(/\p{M}+/gu, '')
-		.toLowerCase()
-		.replace(/[^\p{L}\p{N}]+/gu, ' ')
-		.trim();
-}
-
-export function queryTokens(query: string): string[] {
-	return normalizeText(query).split(' ').filter(Boolean).slice(0, 12);
 }
 
 /** Portable upsert of the search document row (shared by both providers). */

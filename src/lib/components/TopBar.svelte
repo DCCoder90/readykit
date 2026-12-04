@@ -41,7 +41,7 @@
 		>
 			{#each collections as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
 		</select>
-		<!-- the command palette (Phase 6) opens from here; until then it leads to the items list -->
+		<!-- opens the command palette (CommandPalette.svelte); without JavaScript, the items list -->
 		<a
 			class="finder only-desktop"
 			href="/c/{collectionId}/items"
@@ -59,7 +59,12 @@
 		<a class="btn tb-btn" href="/c/{collectionId}/scan">
 			<Icon name="scan" size={18} /><span class="label-wide">{m.nav_scan()}</span>
 		</a>
-		<a class="btn tb-btn only-mobile" href="/c/{collectionId}/items" aria-label={m.nav_search()}>
+		<a
+			class="btn tb-btn only-mobile"
+			href="/c/{collectionId}/items"
+			aria-label={m.nav_search()}
+			data-palette-trigger
+		>
 			<Icon name="search" size={18} />
 		</a>
 		{#if canWrite}
