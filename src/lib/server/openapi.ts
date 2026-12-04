@@ -4,6 +4,7 @@
  */
 import pkg from '../../../package.json';
 import { USAGE_REASONS } from './services/usage.ts';
+import { MAX_HORIZON_DAYS, STATS_DAYS, STATS_SECTIONS } from './services/metrics.ts';
 
 type Schema = Record<string, unknown>;
 const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
@@ -38,6 +39,16 @@ const query = (name: string, description: string, schema: Schema = text) => ({
 	description,
 	schema
 });
+const int: Schema = { type: 'integer' };
+const counts = (keys: readonly string[]): Schema =>
+	obj(Object.fromEntries(keys.map((k) => [k, int])), [...keys]);
+const buckets: Schema = {
+	type: 'array',
+	description: 'zero-filled; `start` is the day, or the Monday of the week',
+	items: obj({ start: date, count: int }, ['start', 'count'])
+};
+const amount: Schema = obj({ amount: { type: 'number' }, unit: text }, ['amount', 'unit']);
+
 const body = (schema: Schema) => ({
 	required: true,
 	content: { 'application/json': { schema } }
@@ -99,6 +110,61 @@ export function openApiDocument(): Schema {
 						notes: text
 					},
 					['quantity']
+				),
+				Stats: obj(
+					{
+						today: date,
+						days: { type: 'integer', enum: [...STATS_DAYS] },
+						from: { ...date, description: 'first day of the window; it ends today' },
+						horizon_days: int,
+						counts: counts([
+							'items',
+							'kits',
+							'locations',
+							'batches',
+							'points',
+							'shopping_open',
+							'overdue',
+							'due_soon',
+							'expiring',
+							'rotate_soon',
+							'restock',
+							'needs_first_test',
+							'kits_attention'
+						]),
+						kits: counts(['ok', 'due', 'incomplete', 'expired', 'total']),
+						readiness: {
+							type: 'array',
+							items: obj(
+								{
+									id: text,
+									name: text,
+									pinned: { type: 'boolean' },
+									total: amount,
+									target: { oneOf: [amount, { type: 'null' }] },
+									progress: { type: ['number', 'null'] },
+									days_of_supply: { type: ['number', 'null'] }
+								},
+								['id', 'name', 'pinned', 'total', 'target', 'progress', 'days_of_supply']
+							)
+						},
+						expiries: obj({ expired: int, weeks: buckets }, ['expired', 'weeks']),
+						usage: obj(
+							{
+								unit: { type: 'string', enum: ['day', 'week'] },
+								buckets,
+								by_reason: counts(USAGE_REASONS),
+								total: int
+							},
+							['unit', 'buckets', 'by_reason', 'total']
+						),
+						inspections: counts(['ok', 'attention', 'failed', 'total']),
+						activity: obj({ items_added: buckets, batches_acquired: buckets }, [
+							'items_added',
+							'batches_acquired'
+						])
+					},
+					['today', 'days', 'from', 'horizon_days']
 				),
 				RestockInput: obj({ restock_flag: { type: 'boolean' }, restock_reason: text }, [
 					'restock_flag'
@@ -228,6 +294,23 @@ export function openApiDocument(): Schema {
 				get: {
 					summary: 'Overdue and due soon, expiring, rotate soon, restock, kits, first tests',
 					responses: { ...ok('Upcoming'), ...errors(401, 403) }
+				}
+			},
+			'/stats': {
+				get: {
+					summary: 'Collection metrics for charts (only the sections in `include` are returned)',
+					parameters: [
+						query('days', 'window for usage, inspections and activity (default 30)', {
+							type: 'integer',
+							enum: [...STATS_DAYS]
+						}),
+						query('horizon', `expiry horizon in days, 1–${MAX_HORIZON_DAYS} (default 90)`, int),
+						query('include', 'comma-separated sections (default all)', {
+							type: 'string',
+							description: STATS_SECTIONS.join(', ')
+						})
+					],
+					responses: { ...ok('Stats', ref('Stats')), ...errors(400, 401, 403) }
 				}
 			},
 			'/openapi.json': {

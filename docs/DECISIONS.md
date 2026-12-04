@@ -411,3 +411,13 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   `src/lib/icons.ts` (with Lucide's ISC notice) and are rendered by `Icon.svelte` as `aria-hidden`
   SVG with `currentColor` strokes: no icon font, no package, no CDN, nothing fetched at runtime,
   and they follow the theme and accent automatically.
+- **D-95 · Metrics are counts, bucketed in JS; no spend.** `collectionStats` counts things (uses,
+  batches, inspections, items) rather than summing quantities, because quantities across items are
+  in different units. One Use that draws from several batches writes a usage row per batch; it is
+  counted once (same item and timestamp). Timestamps are turned into calendar dates in the
+  collection's time zone and bucketed in JS (`bucketDates`: Monday weeks, zero-filled, inclusive
+  edges), so there is no dialect date SQL. Batches count as "acquired" on `acquired_on` when its
+  precision is a day, otherwise on the day they were added. Attention counts are taken from
+  `dashboard()` so the numbers always match the home lists. Spend is left out: a batch's `price` is
+  per batch in its own optional `currency`, many batches have no price, and month/year acquisition
+  dates cannot be placed in a week, so any total would mix currencies or silently undercount.

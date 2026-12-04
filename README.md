@@ -254,7 +254,8 @@ curl -H "Authorization: Bearer rk_…" "https://ready.example.com/api/v1/items?s
 
 The OpenAPI 3.1 description is at `/api/v1/openapi.json`. Endpoints: `me`, `items` (with
 filters), `items/{id}`, `items/{id}/use`, `items/{id}/batches`, `items/{id}/restock`,
-`points/{id}/inspections`, `locations`, `kits`, `groups`, `shopping`, `upcoming`. Errors are JSON:
+`points/{id}/inspections`, `locations`, `kits`, `groups`, `shopping`, `upcoming`, and `stats`
+(collection metrics: `?days=30|90|365&horizon=1–365&include=counts,kits,…`). Errors are JSON:
 `{ "error": "<code>", "message": "…" }`. The API accepts tokens only, not browser sessions.
 
 ## QR labels

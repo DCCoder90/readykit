@@ -46,6 +46,9 @@ test('API tokens: read vs write scope, revocation; the OpenAPI document is publi
 		items: { id: string; name: string }[];
 	};
 	expect(items.items.map((i) => i.name)).toEqual(['Water jugs']);
+	const stats = await request.get('/api/v1/stats?include=counts', { headers: auth(read) });
+	expect(stats.status()).toBe(200);
+	expect(await stats.json()).toMatchObject({ days: 30, counts: { items: 1 } });
 	const use = (t: string) =>
 		request.post(`/api/v1/items/${itemId}/use`, {
 			headers: auth(t),

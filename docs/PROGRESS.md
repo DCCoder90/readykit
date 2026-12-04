@@ -398,3 +398,18 @@ Notes: the desktop projects select `tests/e2e/desktop/` with a regex, because th
 also matched this checkout's `C:\Users\…\Desktop\` path and silently dropped every mobile test. The
 top bar's quick-find link (`aria-label` "Quick find", `data-palette-trigger`) leads to the items list
 until the command palette (9.6) takes it over. Decisions D-93, D-94.
+
+### 9.3 — Collection metrics service and `/api/v1/stats` ✅
+
+| Requirement                                                                                    | Where                                          | Tested by                                                                                |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `datedBatches()` extracted; dashboard unchanged                                                | `services/dashboard.ts`                        | existing dashboard/kit/usage integration tests                                           |
+| `collectionStats(svc, access, {days, horizonDays, include})`: only requested sections computed | `services/metrics.ts`                          | `integration/metrics.test.ts` (both DBs, `ctx.clock`)                                    |
+| Counts (attention counts from `dashboard()`), kits by status, readiness for all groups         | `services/metrics.ts`                          | `integration/metrics.test.ts` (counts equal the dashboard lists)                         |
+| Expiries (expired + weekly over the horizon), usage (daily 30 / weekly 90, 365; by reason)     | `services/metrics.ts`                          | `integration/metrics.test.ts` (time-zone edge: 03:00 UTC is the previous day in Chicago) |
+| Inspections by result, activity (items added, batches acquired per week)                       | `services/metrics.ts`                          | `integration/metrics.test.ts`                                                            |
+| Pure `bucketDates()` / `weekStart()`: Monday weeks, zero-filled, inclusive edges               | `services/metrics.ts`                          | `unit/metrics.test.ts`                                                                   |
+| `GET /api/v1/stats` (`days` ∈ 30/90/365, `horizon` 1–365, `include`), OpenAPI path + `Stats`   | `routes/api/v1/stats/+server.ts`, `openapi.ts` | `integration/metrics.test.ts` (token, 400s, 401); `unit/openapi.test.ts`                 |
+
+Notes: all queries are portable Kysely; timestamps are converted to dates in the collection's time
+zone in JS. Spend/cost is not included (D-95). Decision D-95.

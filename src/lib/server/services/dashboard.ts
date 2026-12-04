@@ -58,6 +58,56 @@ export interface Dashboard {
 	})[];
 }
 
+/** A live batch (quantity > 0, on a live non-retired item) that has an effective expiry. */
+export interface DatedBatch {
+	batch_id: string;
+	item_id: string;
+	item_name: string;
+	quantity: number;
+	unit: string;
+	rotate_window_days: number | null;
+	effective_expiry: string;
+}
+
+/** Live batches with an effective expiry, soonest first (shared by the dashboard and metrics). */
+export async function datedBatches(svc: Svc, collectionId: string): Promise<DatedBatch[]> {
+	const batches = await svc.db
+		.selectFrom('batches as b')
+		.innerJoin('items as i', 'i.id', 'b.item_id')
+		.select([
+			'b.id as batch_id',
+			'i.id as item_id',
+			'i.name as item_name',
+			'b.quantity',
+			'i.unit',
+			'b.printed_expiry',
+			'b.estimated_expiry',
+			'i.rotate_window_days'
+		])
+		.where('b.collection_id', '=', collectionId)
+		.where('b.deleted_at', 'is', null)
+		.where('b.quantity', '>', 0)
+		.where('i.deleted_at', 'is', null)
+		.where('i.status', '!=', 'retired')
+		.execute();
+	return batches
+		.map((b) => ({
+			batch_id: b.batch_id,
+			item_id: b.item_id,
+			item_name: b.item_name,
+			quantity: b.quantity,
+			unit: b.unit,
+			rotate_window_days: b.rotate_window_days,
+			effective_expiry: effectiveExpiry(b)
+		}))
+		.filter((b): b is DatedBatch => b.effective_expiry !== null)
+		.sort(
+			(a, b) =>
+				a.effective_expiry.localeCompare(b.effective_expiry) ||
+				a.item_name.localeCompare(b.item_name)
+		);
+}
+
 const KIT_ORDER: Record<KitState, number> = { expired: 0, incomplete: 1, due: 2, ok: 3 };
 
 /** `soonDays` overrides the collection's "due soon" window (a notifier's lead days). */
@@ -102,34 +152,8 @@ export async function dashboard(
 		state: dueState(p.next_due, today, soonDays)
 	}));
 
-	const batches = await svc.db
-		.selectFrom('batches as b')
-		.innerJoin('items as i', 'i.id', 'b.item_id')
-		.select([
-			'b.id as batch_id',
-			'i.id as item_id',
-			'i.name as item_name',
-			'b.quantity',
-			'i.unit',
-			'b.printed_expiry',
-			'b.estimated_expiry',
-			'i.rotate_window_days'
-		])
-		.where('b.collection_id', '=', c)
-		.where('b.deleted_at', 'is', null)
-		.where('b.quantity', '>', 0)
-		.where('i.deleted_at', 'is', null)
-		.where('i.status', '!=', 'retired')
-		.execute();
-	const dated = batches
-		.map((b) => ({ ...b, effective_expiry: effectiveExpiry(b) }))
-		.filter((b): b is typeof b & { effective_expiry: string } => b.effective_expiry !== null)
-		.sort(
-			(a, b) =>
-				a.effective_expiry.localeCompare(b.effective_expiry) ||
-				a.item_name.localeCompare(b.item_name)
-		);
-	const view = (b: (typeof dated)[number]): ExpiryRow => ({
+	const dated = await datedBatches(svc, c);
+	const view = (b: DatedBatch): ExpiryRow => ({
 		batch_id: b.batch_id,
 		item_id: b.item_id,
 		item_name: b.item_name,
