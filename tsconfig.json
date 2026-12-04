@@ -14,7 +14,8 @@
 		"vite.config.ts",
 		"prettier.config.js",
 		"eslint.config.js",
-		"playwright.config.ts"
+		"playwright.config.ts",
+		"playwright.smoke.config.ts"
 	],
 	"exclude": ["tests/fixtures", "build", "src/service-worker"]
 }

@@ -337,3 +337,26 @@ Self-review:
 - `routes/ical/[file]/+server.ts:10,17`: every token problem is the same 404.
 - Known gaps: the live-camera path is not covered by e2e (headless Chromium has no camera; the
   photo path uses the same decoder); barcode uniqueness is not enforced by a unique index (D-78).
+
+## Release check (after phase 8) ✅
+
+- Final gate, both databases: check 0/0 · lint clean · unit 56 · int-sqlite 185 · int-postgres 185 ·
+  build · e2e 35 + 35. Coverage (lines): services 96.4% / 96.5%, notify 99.1% / 99.1% (SQLite /
+  Postgres runs).
+- Docker image `readykit:0.3.0` built for **linux/amd64**. arm64 was **not** built: there is no
+  QEMU/binfmt emulation on this machine (buildx lists amd64 platforms only). The Dockerfile is
+  designed to cross-build without emulation, but that is untested here.
+- Container run exactly as the README's quick start (`docker run -p 3000:3000 -v <volume>:/data`,
+  no other configuration): healthy, runs as `node`, creates the SQLite database, auth secret and
+  files directory in the volume.
+- Smoke test `tests/smoke/container.smoke.ts` (`playwright.smoke.config.ts`, `SMOKE_URL`) against
+  that container: register (first account = admin), collection, location, batched item with two
+  batches, Use from a chosen batch, kit from a template (Incomplete → OK), inspection point and
+  inspection, group total (12 L), backup download, a change after the backup, restore with
+  `REPLACE`, sign in again, and checks that the backup's state came back (quantity, usage, kit
+  status, group total, inspection) and the later change is gone. **Passed.** After a container
+  restart the data was still there and the restore staging directory was empty.
+- **Bug found by the smoke test and fixed (D-90):** with no `APP_URL`, every form post was refused
+  as cross-site, so a zero-config container could not even register. Regression test
+  `tests/e2e/zero-config.e2e.ts` (both databases; shown to fail without the fix). It also checks
+  that a cross-site form post is still refused.

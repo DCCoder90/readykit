@@ -370,3 +370,12 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
 - **D-89 · API restock requires a boolean flag.** `POST /api/v1/items/{id}/restock` needs
   `restock_flag` as a JSON boolean; a missing or non-boolean value is a 400, never a silent "clear".
   This matches the OpenAPI document, which already marked it required.
+- **D-90 · Zero-config HTTP works (found by the container smoke test).** Without `ORIGIN`,
+  adapter-node builds request URLs from the Host header and assumes `https` unless a protocol
+  header says otherwise. A plain `docker run -p 3000:3000 -v data:/data readykit` therefore saw
+  `https://…` URLs, and SvelteKit's CSRF check refused every form the browser posted: nobody could
+  even register. The e2e servers always set `APP_URL`, so this was never exercised. When neither
+  `APP_URL`/`ORIGIN` nor `PROTOCOL_HEADER` is set, `server.js` now uses `X-Forwarded-Proto` and
+  fills in `http` when a request has none. A cross-site form cannot set that header, so the CSRF
+  check still works (the regression test checks both, and fails without the fix). Setting
+  `APP_URL` remains the recommendation for production.

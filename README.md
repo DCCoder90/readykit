@@ -90,6 +90,9 @@ Everything is set with environment variables. All of them are optional.
 | `LOG_LEVEL`         | `info`                       | `debug`, `info`, `warn` or `error`.                                                                                                                                        |
 | `BODY_SIZE_LIMIT`   | unlimited                    | Optional outer cap on request bodies (adapter-node). readykit already limits each route itself.                                                                            |
 
+Without `APP_URL`, readykit answers on whatever address you open it at, over plain HTTP, or
+over HTTPS when a proxy in front sends `X-Forwarded-Proto: https`.
+
 ### File storage
 
 | Variable                       | Default             | Meaning                                                                        |

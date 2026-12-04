@@ -11,7 +11,8 @@ import type { DbKind } from './fixtures';
 export async function startServer(
 	db: DbKind,
 	port: number,
-	extraEnv: Record<string, string> = {}
+	/** extra variables; `undefined` removes one (e.g. APP_URL, to test the zero-config start) */
+	extraEnv: Record<string, string | undefined> = {}
 ): Promise<ChildProcess> {
 	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rk-offline-'));
 	const env: Record<string, string | undefined> = {
@@ -24,6 +25,7 @@ export async function startServer(
 		SCHEDULER_ENABLED: 'false',
 		...extraEnv
 	};
+	for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
 	if (db === 'postgres') {
 		// another test run's teardown may have stopped the throwaway services; make sure they are up
 		if (process.env.TEST_SERVICES !== 'external')
