@@ -413,3 +413,19 @@ until the command palette (9.6) takes it over. Decisions D-93, D-94.
 
 Notes: all queries are portable Kysely; timestamps are converted to dates in the collection's time
 zone in JS. Spend/cost is not included (D-95). Decision D-95.
+
+### 9.4 — Dashboard redesign with charts and customizable widgets ✅
+
+| Requirement                                                                                 | Where                                                                    | Tested by                                                                                   |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Widget registry, `resolveWidgets` (drops unknown, appends new), move, stats sections needed | `src/lib/dashboard/widgets.ts`                                           | `unit/widgets.test.ts`                                                                      |
+| Charts: `BarChart`, `Donut`, `HBars`, `Sparkline` (inline SVG, CSS tokens, data table)      | `src/lib/components/charts/`, chart styles and status fills in `app.css` | `unit/widgets.test.ts` (scales, paths); e2e `desktop/dashboard.e2e.ts`                      |
+| Load: `dashboard()` + `collectionStats` limited to visible widgets; `?days=30/90/365`       | `routes/c/[cid]/+page.server.ts`                                         | e2e `desktop/dashboard.e2e.ts` (period link changes the usage chart and tile)               |
+| Page: `.page.wide`, KPI tiles, chart grid (container query), lists; inline search removed   | `routes/c/[cid]/+page.svelte`                                            | e2e `desktop/dashboard.e2e.ts`; mobile suite (`dash-*`, `all-clear`, rotate link) unchanged |
+| Customize `<dialog>`: Show checkboxes, up/down, Apply (`?/layout`, `use:enhance`)           | `routes/c/[cid]/+page.svelte`, `+page.server.ts` `layout` action         | e2e `desktop/dashboard.e2e.ts` (hide and reorder persist after reload)                      |
+
+Widgets: `kpis`, `attention` (overdue, due soon, kits needing attention), `readiness`,
+`expiry_chart`, `kit_donut`, `usage_chart`, `groups`, `expiring`, `rotate`, `restock`, `first_test`.
+KPI tiles link to the items list, the shopping list, or in-page anchors (`#sec-overdue`,
+`#sec-due-soon`, `#sec-expiring`, `#sec-restock`, `#w-usage_chart`); 9.5 replaces the anchors with
+attention filters on the items list. Decision D-96.

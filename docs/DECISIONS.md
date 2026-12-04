@@ -421,3 +421,14 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   `dashboard()` so the numbers always match the home lists. Spend is left out: a batch's `price` is
   per batch in its own optional `currency`, many batches have no price, and month/year acquisition
   dates cannot be placed in a week, so any total would mix currencies or silently undercount.
+- **D-96 · Dashboard widgets and charts.** The dashboard is a registry of widgets
+  (`src/lib/dashboard/widgets.ts`); the user's layout is stored as the full ordered `{id, hidden}`
+  list and `resolveWidgets` drops unknown ids and appends new ones (shown), so adding a widget later
+  needs no migration. The page asks `collectionStats` only for the sections the visible widgets
+  need. Charts are hand-written inline SVG (no chart library): drawn in pixels at the measured width
+  so axis text keeps its size, coloured from CSS tokens so they follow theme and accent, with every
+  value also in a "Show data" table. Kit status uses dedicated `--chart-ok/-due/-incomplete/-expired`
+  fills (the status text colours are too dark and too close together as fills); the set was run
+  through a CVD/contrast validator in both themes. `role="img"` sits on the `<svg>`, not the
+  `<figure>`, so the data table is not hidden from assistive tech. The grid uses a container query,
+  so its columns follow the space beside the sidebar rather than the viewport.

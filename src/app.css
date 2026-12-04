@@ -43,6 +43,11 @@
 	--chart-5: light-dark(#a8326e, #ee8fbe);
 	--chart-6: light-dark(#5f6b2a, #c2cf7a);
 	--grid: light-dark(#e4e1d8, #2e312c);
+	/* status fills for charts (validated as a set: adjacent pairs separate under CVD, both themes) */
+	--chart-ok: light-dark(#17803f, #2a8f52);
+	--chart-due: light-dark(#e0a400, #c99412);
+	--chart-incomplete: light-dark(#d63f2a, #c8363f);
+	--chart-expired: light-dark(#9a4fc0, #a86ad0);
 	--axis: var(--muted);
 
 	--radius: 10px;
@@ -508,4 +513,66 @@ dl.facts {
 dl.facts dd {
 	margin: 0;
 	font-variant-numeric: tabular-nums;
+}
+
+/* ---------- charts (components/charts) ---------- */
+figure.chart {
+	margin: 0;
+}
+.chart .plot {
+	position: relative;
+	width: 100%;
+}
+.chart .plot svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+.chart text.axis {
+	fill: var(--axis);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+.chart line.grid {
+	stroke: var(--grid);
+	stroke-width: 1;
+	shape-rendering: crispEdges;
+}
+.chart line.grid.base {
+	stroke: var(--border);
+}
+.chart figcaption {
+	margin-top: 0.6rem;
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+.chart .tip {
+	position: absolute;
+	transform: translate(-50%, -100%);
+	pointer-events: none;
+	background: var(--surface);
+	color: var(--text);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	box-shadow: var(--shadow);
+	padding: 0.25rem 0.5rem;
+	font-size: 0.8rem;
+	white-space: nowrap;
+	display: flex;
+	gap: 0.4rem;
+	align-items: baseline;
+}
+.chart .tip span {
+	color: var(--muted);
+}
+.chart-data {
+	font-size: 0.85rem;
+}
+.chart-data > summary {
+	color: var(--muted);
+	min-height: 32px;
+}
+.chart-data table {
+	margin-top: 0.25rem;
+	color: var(--text);
 }

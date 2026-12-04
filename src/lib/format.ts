@@ -83,3 +83,18 @@ export function fmtBytes(n: number): string {
 export function fmtRelativeDays(days: number): string {
 	return new Intl.RelativeTimeFormat(loc(), { numeric: 'auto' }).format(days, 'day');
 }
+
+/** Calendar date (YYYY-MM-DD) -> short day and month ("Dec 4"), for chart axes. */
+export function fmtDayMonth(date: string): string {
+	return new Intl.DateTimeFormat(loc(), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+		new Date(date + 'T00:00:00Z')
+	);
+}
+
+/** Compact count for axes and tiles (1,284 / 12.9K). */
+export function fmtCompact(n: number): string {
+	return new Intl.NumberFormat(loc(), {
+		notation: n >= 10_000 ? 'compact' : 'standard',
+		maximumFractionDigits: 1
+	}).format(n);
+}

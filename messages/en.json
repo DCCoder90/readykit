@@ -642,5 +642,137 @@
 	"inspections_intro": "Every scheduled inspection point, soonest first.",
 	"inspections_scheduled": "Scheduled",
 	"inspections_none_scheduled": "No inspection points are scheduled.",
-	"inspections_first_test": "Waiting for a first test"
+	"inspections_first_test": "Waiting for a first test",
+	"chart_show_data": "Show data",
+	"dash_customize": "Customize",
+	"dash_customize_title": "Customize the dashboard",
+	"dash_customize_intro": "Choose which panels to show, and their order.",
+	"dash_layout_apply": "Apply",
+	"dash_close": "Close",
+	"dash_move_up": "Move {name} up",
+	"dash_move_down": "Move {name} down",
+	"dash_period": "Usage period",
+	"dash_period_30": "30 days",
+	"dash_period_90": "90 days",
+	"dash_period_365": "1 year",
+	"dash_w_kpis": "Summary tiles",
+	"dash_w_attention": "Needs attention",
+	"dash_w_readiness": "Readiness",
+	"dash_w_expiry_chart": "Upcoming expiries",
+	"dash_w_kit_donut": "Kits by status",
+	"dash_w_usage_chart": "Usage over time",
+	"dash_w_groups": "Pinned groups",
+	"dash_w_expiring": "Expiring soon",
+	"dash_w_rotate": "Rotate soon",
+	"dash_w_restock": "Needs restock",
+	"dash_w_first_test": "Needs first test",
+	"dash_kpis_label": "Summary",
+	"dash_kpi_items": "Items",
+	"dash_kpi_overdue": "Overdue",
+	"dash_kpi_due_soon": "Due soon",
+	"dash_kpi_expiring": "Expiring soon",
+	"dash_kpi_restock": "To restock",
+	"dash_kpi_kits": "Kits needing attention",
+	"dash_kpi_shopping": "On the shopping list",
+	"dash_kpi_uses": "Uses, last {days} days",
+	"dash_kpi_uses_trend": "Trend of uses over the last {days} days",
+	"dash_readiness_sub": "Progress toward each group's target",
+	"dash_readiness_caption": "Each bar is a group's total as a share of its target.",
+	"dash_readiness_empty": "Set a target on a group to track readiness here.",
+	"dash_readiness_untargeted": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 more group has no target.",
+				"countPlural=other": "{count} more groups have no target."
+			}
+		}
+	],
+	"dash_col_group": "Group",
+	"dash_col_progress": "Progress",
+	"dash_expiry_sub": "Batches expiring per week, next {days} days",
+	"dash_expiry_caption": [
+		{
+			"declarations": [
+				"input count",
+				"input days",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 batch expires in the next {days} days.",
+				"countPlural=other": "{count} batches expire in the next {days} days."
+			}
+		}
+	],
+	"dash_expiry_none": "Nothing expires in the next {days} days.",
+	"dash_expired_already": "Already expired: {count}",
+	"dash_week_of": "Week of {date}",
+	"dash_col_week": "Week",
+	"dash_col_day": "Day",
+	"dash_col_batches": "Batches",
+	"dash_kits_sub": "Current status of every kit",
+	"dash_kits_caption": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 kit in total.",
+				"countPlural=other": "{count} kits in total."
+			}
+		}
+	],
+	"dash_kits_center": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "kit",
+				"countPlural=other": "kits"
+			}
+		}
+	],
+	"dash_kits_none": "No kits yet.",
+	"dash_col_status": "Status",
+	"dash_col_kits": "Kits",
+	"dash_usage_sub_day": "Uses recorded per day",
+	"dash_usage_sub_week": "Uses recorded per week",
+	"dash_usage_caption": [
+		{
+			"declarations": [
+				"input count",
+				"input days",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 use in the last {days} days.",
+				"countPlural=other": "{count} uses in the last {days} days."
+			}
+		}
+	],
+	"dash_usage_none": "No uses recorded in the last {days} days.",
+	"dash_usage_by": "By purpose",
+	"dash_col_uses": "Uses",
+	"dash_col_purpose": "Purpose"
 }
