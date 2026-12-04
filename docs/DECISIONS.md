@@ -432,3 +432,25 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   through a CVD/contrast validator in both themes. `role="img"` sits on the `<svg>`, not the
   `<figure>`, so the data table is not hidden from assistive tech. The grid uses a container query,
   so its columns follow the space beside the sidebar rather than the viewport.
+- **D-97 · CSV export: data headers, formula guard.** `items/export.csv` headers are stable
+  snake_case column names (`id`, `name`, `is_kit`, `status`, `tracking`, `quantity`, `unit`,
+  `min_quantity`, `location`, `in_kit`, `category`, `tags`, `next_due`, `earliest_expiry`,
+  `restock_flag`, `updated_at`). They are data for scripts and spreadsheets, not UI text, so they
+  are not translated and are exempt from the i18n rule; renaming one is a breaking change. Files
+  are RFC 4180 with CRLF and a UTF-8 BOM (Excel otherwise guesses the encoding). Any text cell
+  that starts with `=`, `+`, `-`, `@`, TAB or CR is prefixed with `'` so spreadsheet apps show it
+  as text instead of running it as a formula (OWASP CSV injection); numeric columns are written as
+  raw numbers, so negative numbers stay numbers. Dates are ISO (`YYYY-MM-DD`), `updated_at` is the
+  UTC timestamp. The filename is ASCII in `filename` and full UTF-8 in `filename*`. The export uses
+  the session (not an API token), the page's query, up to 10,000 rows, and `no-store`.
+- **D-98 · Items list sort and attention filters.** The URL is the state: one canonical query
+  string (`toQueryString`) so saved views can compare and store it. Name, last change and location
+  sort in SQL, so the row limit keeps the right rows; quantity, next due and expiry need computed
+  values and sort in JS after the limit (the page notes when the limit is reached). The final order
+  is applied in JS with a locale compare so SQLite and Postgres agree; empty values (no location,
+  no due date, no expiry) always go last. A search without an explicit sort keeps relevance order.
+  Attention filters reuse the dashboard's rules (`attentionItemIds` shares its queries with
+  `dashboard()`), so a KPI tile and the list it opens agree; tiles count points or batches, the list
+  shows items, so the numbers can differ. Search results are capped by `searchItemIds` before the
+  other filters apply, so a broad search combined with an attention filter can miss matches beyond
+  the cap.

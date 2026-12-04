@@ -222,3 +222,22 @@ export async function locationTree(svc: Svc, access: Access): Promise<LocationNo
 	walk(null, 0);
 	return out;
 }
+
+/** "Parent / Child" path text per location id, from a list or tree of live locations. */
+export function locationPaths(all: Location[]): Map<string, string> {
+	const byId = new Map(all.map((l) => [l.id, l]));
+	const out = new Map<string, string>();
+	const path = (l: Location, seen: Set<string>): string => {
+		const done = out.get(l.id);
+		if (done !== undefined) return done;
+		const parent = l.parent_id ? byId.get(l.parent_id) : undefined;
+		const text =
+			parent && !seen.has(parent.id)
+				? `${path(parent, new Set([...seen, l.id]))} / ${l.name}`
+				: l.name;
+		out.set(l.id, text);
+		return text;
+	};
+	for (const l of all) path(l, new Set([l.id]));
+	return out;
+}

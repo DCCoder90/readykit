@@ -1,122 +1,308 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { fmtNumber } from '#lib/format.ts';
+	import { fmtDate, fmtNumber } from '#lib/format.ts';
+	import { dueState } from '#lib/dates.ts';
 	import LocationOptions from '#lib/components/LocationOptions.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const base = $derived(`/c/${data.collection.id}`);
+	const f = $derived(data.query.filters);
+
+	const STATUS = {
+		active: m.status_active,
+		on_order: m.status_on_order,
+		retired: m.status_retired
+	} as const;
+	const ATTENTION = {
+		overdue: m.items_att_overdue,
+		due_soon: m.items_att_due_soon,
+		expiring: m.items_att_expiring,
+		expired: m.items_att_expired,
+		restock: m.items_att_restock
+	} as const;
+	const COLS = [
+		{ key: 'name', label: m.items_col_item },
+		{ key: 'location', label: m.items_col_location },
+		{ key: 'quantity', label: m.items_col_qty },
+		{ key: 'due', label: m.items_col_due },
+		{ key: 'expiry', label: m.items_col_expiry },
+		{ key: 'updated', label: m.items_col_updated }
+	] as const;
+
+	/** Label and value of an active filter chip. */
+	function chipText(filter: string, value: string): string {
+		const named = (list: { id: string; name: string }[]) =>
+			list.find((x) => x.id === value)?.name ?? value;
+		switch (filter) {
+			case 'q':
+				return m.items_chip_text({ text: value });
+			case 'location':
+				return m.items_chip_pair({ label: m.field_location(), value: named(data.tree) });
+			case 'category':
+				return m.items_chip_pair({ label: m.field_category(), value: named(data.categories) });
+			case 'tag':
+				return m.items_chip_pair({ label: m.field_tag(), value: named(data.tags) });
+			case 'status':
+				return m.items_chip_pair({
+					label: m.field_status(),
+					value: STATUS[value as keyof typeof STATUS]?.() ?? value
+				});
+			case 'attention':
+				return m.items_chip_pair({
+					label: m.items_attention_label(),
+					value: ATTENTION[value as keyof typeof ATTENTION]?.() ?? value
+				});
+			default:
+				return m.items_chip_kits();
+		}
+	}
+
+	const tone = (date: string | null) => {
+		const s = dueState(date, data.today, data.soonDays);
+		return s === 'overdue' ? 'overdue' : s === 'due' || s === 'soon' ? 'due' : '';
+	};
 </script>
 
 <svelte:head><title>{m.nav_items()} · {data.collection.name}</title></svelte:head>
 
-<main class="page">
+<main class="page wide">
 	<div class="row spread">
 		<h1>{m.nav_items()}</h1>
 		{#if data.canWrite}<a class="btn primary" href="{base}/items/new">{m.item_add()}</a>{/if}
 	</div>
-	<form method="get" class="card stack" role="search">
-		<label for="q" class="visually-hidden">{m.search_label()}</label>
-		<input
-			id="q"
-			name="q"
-			type="search"
-			value={data.filters.q}
-			placeholder={m.search_placeholder()}
-		/>
+	<form method="get" class="card stack toolbar" role="search">
+		<div class="searchrow">
+			<label for="q" class="visually-hidden">{m.search_label()}</label>
+			<input id="q" name="q" type="search" value={f.q} placeholder={m.search_placeholder()} />
+			<button type="submit" class="primary">{m.search_submit()}</button>
+		</div>
 		<details
 			open={!!(
-				data.filters.locationId ||
-				data.filters.categoryId ||
-				data.filters.tagId ||
-				data.filters.status ||
-				data.filters.kitsOnly
+				f.location ||
+				f.category ||
+				f.tag ||
+				f.status ||
+				f.kits ||
+				f.attention ||
+				data.query.sort
 			)}
 		>
 			<summary>{m.search_filters()}</summary>
-			<div class="grid2">
+			<div class="filters">
 				<div class="field">
 					<label for="f-location">{m.field_location()}</label>
-					<select id="f-location" name="location" value={data.filters.locationId ?? ''}>
+					<select id="f-location" name="location" value={f.location ?? ''}>
 						<option value="">{m.filter_any()}</option>
 						<LocationOptions tree={data.tree} />
 					</select>
 				</div>
 				<div class="field">
 					<label for="f-category">{m.field_category()}</label>
-					<select id="f-category" name="category" value={data.filters.categoryId ?? ''}>
+					<select id="f-category" name="category" value={f.category ?? ''}>
 						<option value="">{m.filter_any()}</option>
 						{#each data.categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
 					</select>
 				</div>
 				<div class="field">
 					<label for="f-tag">{m.field_tag()}</label>
-					<select id="f-tag" name="tag" value={data.filters.tagId ?? ''}>
+					<select id="f-tag" name="tag" value={f.tag ?? ''}>
 						<option value="">{m.filter_any()}</option>
 						{#each data.tags as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
 					</select>
 				</div>
 				<div class="field">
 					<label for="f-status">{m.field_status()}</label>
-					<select id="f-status" name="status" value={data.filters.status ?? ''}>
+					<select id="f-status" name="status" value={f.status ?? ''}>
 						<option value="">{m.filter_any()}</option>
-						<option value="active">{m.status_active()}</option>
-						<option value="on_order">{m.status_on_order()}</option>
-						<option value="retired">{m.status_retired()}</option>
+						{#each Object.entries(STATUS) as [v, label] (v)}<option value={v}>
+								{label()}
+							</option>{/each}
+					</select>
+				</div>
+				<div class="field">
+					<label for="f-attention">{m.items_attention_label()}</label>
+					<select id="f-attention" name="attention" value={f.attention ?? ''}>
+						<option value="">{m.filter_any()}</option>
+						{#each Object.entries(ATTENTION) as [v, label] (v)}<option value={v}>
+								{label()}
+							</option>{/each}
+					</select>
+				</div>
+				<div class="field">
+					<label for="f-sort">{m.items_sort_label()}</label>
+					<select id="f-sort" name="sort" value={data.query.sort?.key ?? ''}>
+						<option value="">{m.items_sort_default()}</option>
+						{#each COLS as c (c.key)}<option value={c.key}>{c.label()}</option>{/each}
+					</select>
+				</div>
+				<div class="field">
+					<label for="f-dir">{m.items_dir_label()}</label>
+					<select id="f-dir" name="dir" value={data.query.sort?.dir ?? ''}>
+						<option value="">{m.items_dir_default()}</option>
+						<option value="asc">{m.items_dir_asc()}</option>
+						<option value="desc">{m.items_dir_desc()}</option>
 					</select>
 				</div>
 			</div>
 			<label class="check">
-				<input
-					type="checkbox"
-					name="kits"
-					value="1"
-					checked={data.filters.kitsOnly}
-				/>{m.filter_kits_only()}
+				<input type="checkbox" name="kits" value="1" checked={f.kits} />{m.filter_kits_only()}
 			</label>
 		</details>
-		<button type="submit" class="primary">{m.search_submit()}</button>
 	</form>
 
-	<p class="small muted" aria-live="polite">{m.search_results({ count: data.items.length })}</p>
-	{#if data.items.length}
-		<ul class="list">
-			{#each data.items as i (i.id)}
+	{#if data.chips.length}
+		<ul class="chips filterchips" aria-label={m.items_chips_label()}>
+			{#each data.chips as c (c.filter)}
 				<li>
-					<a class="rowlink" href="{base}/items/{i.id}">
-						<span class="row">
-							{#if data.photos[i.id]}<img
-									class="mini"
-									src="{base}/files/{data.photos[i.id]}?v=thumb"
-									alt=""
-									width="40"
-									height="40"
-									loading="lazy"
-								/>{/if}
-							<span>
-								{i.name}
-								{#if i.is_kit}<span class="badge">{m.item_kit_badge()}</span>{/if}
-								<span class="small muted block">{i.parent_name ?? i.location_name ?? ''}</span>
-							</span>
+					<a class="chip" href={c.href}>
+						{chipText(c.filter, c.value)}<span class="x" aria-hidden="true">×</span><span
+							class="visually-hidden"
+						>
+							{m.items_chip_remove()}
 						</span>
-						<span class="num">{fmtNumber(i.qty)} {i.unit}</span>
 					</a>
 				</li>
 			{/each}
+			{#if data.chips.length > 1}
+				<li><a class="chip clear" href={data.clearHref}>{m.items_clear_filters()}</a></li>
+			{/if}
 		</ul>
+	{/if}
+
+	<div class="row spread results">
+		<p class="small muted" aria-live="polite">{m.search_results({ count: data.items.length })}</p>
+		{#if data.items.length}
+			<a class="btn" href={data.exportHref} download data-testid="export-csv">
+				{m.items_export_csv()}
+			</a>
+		{/if}
+	</div>
+	{#if data.capped}
+		<p class="warn small" data-testid="items-capped">{m.items_capped({ count: data.limit })}</p>
+	{/if}
+	{#if data.items.length}
+		<div class="tablewrap">
+			<table class="datatable" data-testid="items-table">
+				<caption class="visually-hidden">{m.items_table_caption()}</caption>
+				<thead>
+					<tr>
+						{#each COLS as c (c.key)}
+							{@const dir = data.sortLinks[c.key].dir}
+							<th
+								scope="col"
+								class:num={c.key === 'quantity'}
+								aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined}
+							>
+								<a href={data.sortLinks[c.key].href}>
+									{c.label()}<span class="arrow" aria-hidden="true">
+										{dir === 'asc' ? '▲' : dir === 'desc' ? '▼' : ''}
+									</span>
+								</a>
+							</th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					{#each data.items as i (i.id)}
+						<tr>
+							<td class="c-item">
+								{#if data.photos[i.id]}<img
+										class="mini"
+										src="{base}/files/{data.photos[i.id]}?v=thumb"
+										alt=""
+										width="40"
+										height="40"
+										loading="lazy"
+									/>{/if}
+								<a class="itemlink" href="{base}/items/{i.id}">{i.name}</a>
+								{#if i.is_kit}<span class="badge">{m.item_kit_badge()}</span>{/if}
+							</td>
+							<td data-label={m.items_col_location()}>
+								{i.parent_name ? m.items_in_kit({ kit: i.parent_name }) : i.location_path}
+							</td>
+							<td class="num" data-label={m.items_col_qty()}>{fmtNumber(i.qty)} {i.unit}</td>
+							<td data-label={m.items_col_due()}>
+								{#if i.next_due}<span class="badge {tone(i.next_due)}">
+										{fmtDate(i.next_due)}
+									</span>{/if}
+							</td>
+							<td data-label={m.items_col_expiry()}>
+								{#if i.earliest_expiry}<span
+										class="badge"
+										class:expired={i.earliest_expiry < data.today}
+									>
+										{fmtDate(i.earliest_expiry)}
+									</span>{/if}
+							</td>
+							<td data-label={m.items_col_updated()}>{fmtDate(i.updated_on)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{:else}
 		<p class="empty">{m.search_no_results()}</p>
 	{/if}
 </main>
 
 <style>
+	.searchrow {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.searchrow input {
+		flex: 1;
+	}
+	.filters {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 0.75rem;
+	}
+	@media (min-width: 768px) {
+		.filters {
+			grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+		}
+	}
+	.filterchips {
+		margin-top: var(--gap);
+	}
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 2rem;
+		padding: 0.2rem 0.7rem;
+		border-radius: 99px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+		font-size: 0.875rem;
+		text-decoration: none;
+	}
+	.chip:hover {
+		border-color: var(--accent);
+	}
+	.chip .x {
+		color: var(--muted);
+		font-weight: 700;
+	}
+	.chip.clear {
+		color: var(--accent);
+	}
+	.results {
+		margin-top: var(--gap);
+	}
 	.mini {
 		width: 40px;
 		height: 40px;
 		object-fit: cover;
 		border-radius: 6px;
+		vertical-align: middle;
+		margin-right: 0.5rem;
 	}
-	.block {
-		display: block;
+	.arrow {
+		margin-left: 0.25rem;
+		font-size: 0.7em;
 	}
 </style>

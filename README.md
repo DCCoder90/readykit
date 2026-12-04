@@ -20,6 +20,9 @@ offline.
   and history.
 - **Use, rotation and restock**: record what you use, get rotation suggestions before things
   expire, and keep a shopping list that fills itself.
+- **Items list** as a sortable table (name, quantity, next due, expiry, location, last change) with
+  filters for what needs attention (overdue, due soon, expiring, expired, to restock), and
+  **CSV export** of exactly what the list shows (opens in any spreadsheet app).
 - **Groups** add up the same kind of thing across items ("drinking water: 84 L").
 - **Reminders** by calendar feed (iCal), webhook, [ntfy](https://ntfy.sh) or
   [Apprise](https://github.com/caronc/apprise).

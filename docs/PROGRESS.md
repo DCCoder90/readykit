@@ -429,3 +429,21 @@ Widgets: `kpis`, `attention` (overdue, due soon, kits needing attention), `readi
 KPI tiles link to the items list, the shopping list, or in-page anchors (`#sec-overdue`,
 `#sec-due-soon`, `#sec-expiring`, `#sec-restock`, `#w-usage_chart`); 9.5 replaces the anchors with
 attention filters on the items list. Decision D-96.
+
+### 9.5 — Items table with sort, attention filters and CSV export ✅
+
+| Requirement                                                                                                                                                   | Where                                                                | Tested by                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Canonical items query: `parseItemQuery` / `toQueryString` (fixed order, defaults dropped)                                                                     | `src/lib/server/item-filters.ts`                                     | `unit/item-filters.test.ts` (order-independent, junk dropped, round trip, header/chip links) |
+| `listItems` `sort` (name/updated/location in SQL, quantity/due/expiry in JS, empty last)                                                                      | `services/items.ts`                                                  | `integration/item-list.test.ts` (both DBs)                                                   |
+| `listItems` `attention` (overdue, due_soon, expiring, expired, restock) by the dashboard's rules                                                              | `services/dashboard.ts` `attentionItemIds`, `items.ts`               | `integration/item-list.test.ts` (matches `dashboard()`; retired items excluded; with search) |
+| `itemDueExpiry()` (next due, earliest expiry) and location paths for the table                                                                                | `services/items.ts`, `locations.ts` `locationPaths`, `item-table.ts` | `integration/item-list.test.ts`                                                              |
+| Items page: toolbar, removable filter chips, one `table.datatable`, sortable header links + `aria-sort`, cards below 768px (CSS only), "first 500 shown" note | `routes/c/[cid]/items/+page.*`, `app.css`                            | e2e `desktop/items.e2e.ts`; mobile suite (name links unchanged)                              |
+| CSV writer: RFC 4180 quoting, CRLF, BOM, formula-injection guard, numbers raw, safe filename                                                                  | `src/lib/server/csv.ts`                                              | `unit/csv.test.ts`                                                                           |
+| `GET /c/[cid]/items/export.csv`: session auth, same query, location path, snake_case headers, `no-store`                                                      | `routes/c/[cid]/items/export.csv/+server.ts`                         | e2e `desktop/items.e2e.ts` (download, `'=cmd` escaped, 303 without a session)                |
+| Dashboard KPI tiles (overdue, due soon, expiring, restock) link to `/items?attention=…`                                                                       | `routes/c/[cid]/+page.svelte`                                        | e2e `desktop/items.e2e.ts`                                                                   |
+
+Query parameters (canonical order): `q`, `location`, `category`, `tag`, `status`, `kits=1`,
+`attention`, `sort`, `dir` (only when not the key's default: `updated` defaults to `desc`, the rest
+to `asc`). The location filter always includes sub-locations. `/api/v1/items` is unchanged.
+Decisions D-97, D-98.

@@ -110,23 +110,28 @@ export async function datedBatches(svc: Svc, collectionId: string): Promise<Date
 
 const KIT_ORDER: Record<KitState, number> = { expired: 0, incomplete: 1, due: 2, ok: 3 };
 
-/** `soonDays` overrides the collection's "due soon" window (a notifier's lead days). */
-export async function dashboard(
+/** The collection's today and its "due soon" window (`soonDays` overrides `digest_days`). */
+async function soonWindow(
 	svc: Svc,
 	access: Access,
-	opts: { soonDays?: number } = {}
-): Promise<Dashboard> {
-	assertRead(access);
-	const c = access.collectionId;
+	soonDays?: number
+): Promise<{ today: string; soonDays: number; horizon: string }> {
 	const today = todayIn(access.timezone, svc.now());
 	const coll = await svc.db
 		.selectFrom('collections')
 		.select('digest_days')
-		.where('id', '=', c)
+		.where('id', '=', access.collectionId)
 		.executeTakeFirstOrThrow();
-	const soonDays = opts.soonDays ?? coll.digest_days;
-	const horizon = addDays(today, soonDays);
+	const days = soonDays ?? coll.digest_days;
+	return { today, soonDays: days, horizon: addDays(today, days) };
+}
 
+/** Inspection points due by the horizon on live, non-retired items, soonest first. */
+async function duePoints(
+	svc: Svc,
+	c: string,
+	w: { today: string; soonDays: number; horizon: string }
+): Promise<DueRow[]> {
 	const points = await svc.db
 		.selectFrom('inspection_points as p')
 		.innerJoin('items as i', 'i.id', 'p.item_id')
@@ -142,27 +147,22 @@ export async function dashboard(
 		.where('i.deleted_at', 'is', null)
 		.where('i.status', '!=', 'retired')
 		.where('p.next_due', 'is not', null)
-		.where('p.next_due', '<=', horizon)
+		.where('p.next_due', '<=', w.horizon)
 		.orderBy('p.next_due')
 		.orderBy('i.name')
 		.execute();
-	const due = points.map((p) => ({
+	return points.map((p) => ({
 		...p,
 		next_due: p.next_due as string,
-		state: dueState(p.next_due, today, soonDays)
+		state: dueState(p.next_due, w.today, w.soonDays)
 	}));
+}
 
-	const dated = await datedBatches(svc, c);
-	const view = (b: DatedBatch): ExpiryRow => ({
-		batch_id: b.batch_id,
-		item_id: b.item_id,
-		item_name: b.item_name,
-		quantity: b.quantity,
-		unit: b.unit,
-		effective_expiry: b.effective_expiry,
-		expired: b.effective_expiry < today
-	});
+const isOverdue = (d: DueRow) => d.state === 'overdue';
+const isDueSoon = (d: DueRow) => d.state === 'due' || d.state === 'soon';
 
+/** Live, non-retired items (by name) with the restock rows: flagged, or below their minimum. */
+async function restockScan(svc: Svc, c: string) {
 	const items = await svc.db
 		.selectFrom('items')
 		.select([
@@ -206,12 +206,65 @@ export async function dashboard(
 				unit: i.unit
 			});
 	}
+	return { items, restock };
+}
+
+export type AttentionKind = 'overdue' | 'due_soon' | 'expiring' | 'expired' | 'restock';
+
+/**
+ * Ids of the items on one of the dashboard's attention lists, by the same rules as `dashboard()`:
+ * overdue / due soon (an inspection point), expiring (a batch expiring within the window, or
+ * already expired), expired (a batch past its expiry), restock (flagged or below minimum).
+ */
+export async function attentionItemIds(
+	svc: Svc,
+	access: Access,
+	kind: AttentionKind
+): Promise<Set<string>> {
+	assertRead(access);
+	const c = access.collectionId;
+	const w = await soonWindow(svc, access);
+	if (kind === 'overdue' || kind === 'due_soon') {
+		const due = await duePoints(svc, c, w);
+		return new Set(due.filter(kind === 'overdue' ? isOverdue : isDueSoon).map((d) => d.item_id));
+	}
+	if (kind === 'restock') return new Set((await restockScan(svc, c)).restock.map((r) => r.id));
+	const limit = kind === 'expired' ? (d: string) => d < w.today : (d: string) => d <= w.horizon;
+	return new Set(
+		(await datedBatches(svc, c)).filter((b) => limit(b.effective_expiry)).map((b) => b.item_id)
+	);
+}
+
+/** `soonDays` overrides the collection's "due soon" window (a notifier's lead days). */
+export async function dashboard(
+	svc: Svc,
+	access: Access,
+	opts: { soonDays?: number } = {}
+): Promise<Dashboard> {
+	assertRead(access);
+	const c = access.collectionId;
+	const w = await soonWindow(svc, access, opts.soonDays);
+	const { today, soonDays, horizon } = w;
+	const due = await duePoints(svc, c, w);
+
+	const dated = await datedBatches(svc, c);
+	const view = (b: DatedBatch): ExpiryRow => ({
+		batch_id: b.batch_id,
+		item_id: b.item_id,
+		item_name: b.item_name,
+		quantity: b.quantity,
+		unit: b.unit,
+		effective_expiry: b.effective_expiry,
+		expired: b.effective_expiry < today
+	});
+
+	const { items, restock } = await restockScan(svc, c);
 
 	return {
 		today,
 		soonDays,
-		overdue: due.filter((d) => d.state === 'overdue'),
-		dueSoon: due.filter((d) => d.state === 'due' || d.state === 'soon'),
+		overdue: due.filter(isOverdue),
+		dueSoon: due.filter(isDueSoon),
 		expiring: dated.filter((b) => b.effective_expiry <= horizon).map(view),
 		rotateSoon: dated
 			.filter(

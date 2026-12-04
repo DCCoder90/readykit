@@ -47,9 +47,9 @@
 		{ days: 365, label: m.dash_period_365 }
 	] as const;
 
-	/** In-page anchor for an attention tile, when its list is on the page. */
-	const anchor = (n: number, list: WidgetId, id: string) =>
-		n > 0 && shown(list) ? `#${id}` : undefined;
+	/** The items list filtered to an attention list, when it has anything on it. */
+	const attention = (n: number, kind: 'overdue' | 'due_soon' | 'expiring' | 'restock') =>
+		n > 0 ? `${base}/items?attention=${kind}` : undefined;
 	type Tone = 'overdue' | 'due' | 'expired' | 'incomplete' | undefined;
 	interface Tile {
 		key: string;
@@ -69,28 +69,28 @@
 				key: 'overdue',
 				label: m.dash_kpi_overdue(),
 				value: c.overdue,
-				href: anchor(c.overdue, 'attention', 'sec-overdue'),
+				href: attention(c.overdue, 'overdue'),
 				tone: c.overdue ? 'overdue' : undefined
 			},
 			{
 				key: 'due_soon',
 				label: m.dash_kpi_due_soon(),
 				value: c.due_soon,
-				href: anchor(c.due_soon, 'attention', 'sec-due-soon'),
+				href: attention(c.due_soon, 'due_soon'),
 				tone: c.due_soon ? 'due' : undefined
 			},
 			{
 				key: 'expiring',
 				label: m.dash_kpi_expiring(),
 				value: c.expiring,
-				href: anchor(c.expiring, 'expiring', 'sec-expiring'),
+				href: attention(c.expiring, 'expiring'),
 				tone: c.expiring ? 'expired' : undefined
 			},
 			{
 				key: 'restock',
 				label: m.dash_kpi_restock(),
 				value: c.restock,
-				href: anchor(c.restock, 'restock', 'sec-restock'),
+				href: attention(c.restock, 'restock'),
 				tone: c.restock ? 'incomplete' : undefined
 			},
 			{

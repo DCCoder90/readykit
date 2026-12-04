@@ -1,36 +1,88 @@
-import { listItems, type ItemFilters } from '#lib/server/services/items.ts';
+import {
+	nextSort,
+	parseItemQuery,
+	SORT_KEYS,
+	toQueryString,
+	withQuery,
+	type ItemQuery,
+	type ItemQueryFilters,
+	type SortKey
+} from '#lib/server/item-filters.ts';
+import { loadItemTable } from '#lib/server/item-table.ts';
 import { locationTree } from '#lib/server/services/locations.ts';
 import { listTaxonomy } from '#lib/server/services/taxonomy.ts';
 import { primaryPhotos } from '#lib/server/services/attachments.ts';
+import { todayIn } from '#lib/server/services/time.ts';
+import { dateOfTimestamp } from '#lib/dates.ts';
 import { collectionAccess } from '#lib/server/web.ts';
 import type { PageServerLoad } from './$types';
 
-/** Search / browse with filters. */
+/** Rows shown on the page; the CSV export takes more. */
+const PAGE_LIMIT = 500;
+
+/** Search / browse with filters, sortable columns and an export link. */
 export const load: PageServerLoad = async (event) => {
 	const access = await collectionAccess(event);
 	const svc = event.locals.app.svc;
-	const p = event.url.searchParams;
-	const s = p.get('status');
-	const status: ItemFilters['status'] =
-		s === 'active' || s === 'on_order' || s === 'retired' ? s : undefined;
-	const filters: ItemFilters & { q: string } = {
-		q: p.get('q') ?? '',
-		locationId: p.get('location') || undefined,
-		subtree: true,
-		categoryId: p.get('category') || undefined,
-		tagId: p.get('tag') || undefined,
-		status,
-		kitsOnly: p.get('kits') === '1'
+	const query = parseItemQuery(event.url.searchParams);
+	const path = `/c/${access.collectionId}/items`;
+	const href = (q: ItemQuery) => {
+		const s = toQueryString(q);
+		return s ? `${path}?${s}` : path;
 	};
-	const items = await listItems(svc, access, filters);
+	const { rows, capped } = await loadItemTable(svc, access, query, PAGE_LIMIT);
+	const coll = await svc.db
+		.selectFrom('collections')
+		.select('digest_days')
+		.where('id', '=', access.collectionId)
+		.executeTakeFirstOrThrow();
+
+	const sortLinks = Object.fromEntries(
+		SORT_KEYS.map((key) => [
+			key,
+			{
+				href: href(withQuery(query, { sort: nextSort(query, key) })),
+				dir: query.sort?.key === key ? query.sort.dir : undefined
+			}
+		])
+	) as Record<SortKey, { href: string; dir?: 'asc' | 'desc' }>;
+
+	// one removable chip per active filter, in canonical order
+	const active: (keyof ItemQueryFilters)[] = [
+		'q',
+		'location',
+		'category',
+		'tag',
+		'status',
+		'kits',
+		'attention'
+	];
+	const f = query.filters;
+	const chips = active
+		.filter((k) => (k === 'kits' ? f.kits : !!f[k]))
+		.map((k) => ({
+			filter: k,
+			value: k === 'kits' ? '' : String(f[k]),
+			href: href(withQuery(query, { drop: k }))
+		}));
+	const qs = toQueryString(query);
+
 	return {
-		filters,
-		items,
+		query,
+		items: rows.map((r) => ({ ...r, updated_on: dateOfTimestamp(r.updated_at, access.timezone) })),
+		capped,
+		limit: PAGE_LIMIT,
+		today: todayIn(access.timezone, svc.now()),
+		soonDays: coll.digest_days,
+		sortLinks,
+		chips,
+		clearHref: href({ filters: { q: '', kits: false }, sort: query.sort }),
+		exportHref: `${path}/export.csv${qs ? `?${qs}` : ''}`,
 		photos: Object.fromEntries(
 			await primaryPhotos(
 				svc,
 				access,
-				items.map((i) => i.id)
+				rows.map((i) => i.id)
 			)
 		),
 		tree: await locationTree(svc, access),

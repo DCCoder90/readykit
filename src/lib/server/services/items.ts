@@ -1,4 +1,5 @@
 /** Items: the things being tracked. A kit is an item (is_kit = 1) that holds other items. */
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { Row } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
@@ -12,6 +13,7 @@ import { assertCategory, assertTags } from './taxonomy.ts';
 import { findUnit } from './units.ts';
 import { boolish, optDecimal, optId, optInt, optText, parse, reqText } from './validate.ts';
 import { afterStockChange } from './hooks.ts';
+import { attentionItemIds, type AttentionKind } from './dashboard.ts';
 
 export type Item = Row<'items'>;
 
@@ -477,6 +479,107 @@ export interface ItemFilters {
 	kitsOnly?: boolean;
 	q?: string;
 	limit?: number;
+	/** only items on this dashboard attention list (same rules as `dashboard()`) */
+	attention?: AttentionKind;
+	/**
+	 * Explicit order. name, updated and location sort in SQL (so the limit keeps the right rows);
+	 * quantity, due and expiry in JS. Without it: by name, or by relevance when searching.
+	 */
+	sort?: ItemSortOption;
+}
+
+export type ItemSortKey = 'name' | 'quantity' | 'due' | 'expiry' | 'updated' | 'location';
+export interface ItemSortOption {
+	key: ItemSortKey;
+	dir: 'asc' | 'desc';
+}
+
+export interface DueExpiry {
+	/** soonest next due date of the item's live inspection points */
+	next_due: string | null;
+	/** earliest effective expiry of the item's live batches with quantity > 0 */
+	earliest_expiry: string | null;
+}
+
+/** Next due date and earliest expiry per item (items with neither are absent). */
+export async function itemDueExpiry(
+	svc: Svc,
+	access: Access,
+	ids: string[]
+): Promise<Map<string, DueExpiry>> {
+	assertRead(access);
+	const out = new Map<string, DueExpiry>();
+	if (!ids.length) return out;
+	const get = (id: string) => {
+		let v = out.get(id);
+		if (!v) out.set(id, (v = { next_due: null, earliest_expiry: null }));
+		return v;
+	};
+	const min = (a: string | null, b: string | null) => (a === null || (b !== null && b < a) ? b : a);
+	for (let i = 0; i < ids.length; i += 500) {
+		const chunk = ids.slice(i, i + 500);
+		const points = await svc.db
+			.selectFrom('inspection_points')
+			.select(['item_id', 'next_due'])
+			.where('collection_id', '=', access.collectionId)
+			.where('item_id', 'in', chunk)
+			.where('deleted_at', 'is', null)
+			.where('next_due', 'is not', null)
+			.execute();
+		for (const p of points) get(p.item_id).next_due = min(get(p.item_id).next_due, p.next_due);
+		const batches = await svc.db
+			.selectFrom('batches')
+			.select(['item_id', 'printed_expiry', 'estimated_expiry'])
+			.where('collection_id', '=', access.collectionId)
+			.where('item_id', 'in', chunk)
+			.where('deleted_at', 'is', null)
+			.where('quantity', '>', 0)
+			.execute();
+		for (const b of batches) {
+			const e = b.printed_expiry ?? b.estimated_expiry ?? null;
+			if (e) get(b.item_id).earliest_expiry = min(get(b.item_id).earliest_expiry, e);
+		}
+	}
+	return out;
+}
+
+const byText = (a: string | null, b: string | null) =>
+	(a ?? '').localeCompare(b ?? '', 'en', { sensitivity: 'base', numeric: true });
+
+/** Sort list rows in JS; empty values (no due date, no expiry, no location) go last either way. */
+async function sortRows(
+	svc: Svc,
+	access: Access,
+	rows: ItemListRow[],
+	sort: ItemSortOption
+): Promise<ItemListRow[]> {
+	const sign = sort.dir === 'asc' ? 1 : -1;
+	let value: (r: ItemListRow) => string | number | null;
+	if (sort.key === 'quantity') value = (r) => r.qty;
+	else if (sort.key === 'updated') value = (r) => r.updated_at;
+	else if (sort.key === 'location') value = (r) => r.location_name;
+	else if (sort.key === 'name') value = (r) => r.name;
+	else {
+		const de = await itemDueExpiry(
+			svc,
+			access,
+			rows.map((r) => r.id)
+		);
+		const field = sort.key === 'due' ? 'next_due' : 'earliest_expiry';
+		value = (r) => de.get(r.id)?.[field] ?? null;
+	}
+	return [...rows].sort((a, b) => {
+		const va = value(a);
+		const vb = value(b);
+		if (va !== vb) {
+			if (va === null) return 1;
+			if (vb === null) return -1;
+			const c =
+				typeof va === 'number' && typeof vb === 'number' ? va - vb : byText(String(va), String(vb));
+			if (c) return sign * c;
+		}
+		return byText(a.name, b.name) || a.id.localeCompare(b.id);
+	});
 }
 
 export async function listItems(
@@ -490,6 +593,12 @@ export async function listItems(
 		ids = await searchItemIds(svc, access, f.q, f.limit ?? 200);
 		if (!ids.length) return [];
 	}
+	let only: string[] | undefined;
+	if (f.attention) {
+		const set = await attentionItemIds(svc, access, f.attention);
+		only = ids ? ids.filter((id) => set.has(id)) : [...set];
+		if (!only.length) return [];
+	}
 	let q = svc.db
 		.selectFrom('items as i')
 		.leftJoin('locations as l', 'l.id', 'i.location_id')
@@ -502,6 +611,7 @@ export async function listItems(
 		.where('i.collection_id', '=', access.collectionId)
 		.where('i.deleted_at', 'is', null);
 	if (ids) q = q.where('i.id', 'in', ids);
+	if (only) q = q.where('i.id', 'in', only);
 	if (f.locationId) {
 		const locs = f.subtree ? await subtreeIds(svc, access, f.locationId) : [f.locationId];
 		q = q.where('i.location_id', 'in', locs);
@@ -522,8 +632,13 @@ export async function listItems(
 	if (f.status) q = q.where('i.status', '=', f.status);
 	if (f.parentItemId) q = q.where('i.parent_item_id', '=', f.parentItemId);
 	if (f.kitsOnly) q = q.where('i.is_kit', '=', 1);
+	const s = f.sort;
+	if (s?.key === 'updated') q = q.orderBy('i.updated_at', s.dir);
+	else if (s?.key === 'location')
+		// rows without a location last on both engines
+		q = q.orderBy(sql`case when l.name is null then 1 else 0 end`).orderBy('l.name', s.dir);
 	const rows = await q
-		.orderBy('i.name')
+		.orderBy('i.name', s?.key === 'name' ? s.dir : 'asc')
 		.limit(f.limit ?? 500)
 		.execute();
 	let result = rows;
@@ -558,7 +673,8 @@ export async function listItems(
 		result = [...result].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 	}
 	const qty = await quantities(svc, result);
-	return result.map((r) => ({ ...r, qty: qty.get(r.id) ?? 0 }));
+	const out = result.map((r) => ({ ...r, qty: qty.get(r.id) ?? 0 }));
+	return s ? sortRows(svc, access, out, s) : out;
 }
 
 export interface ItemDetail {
