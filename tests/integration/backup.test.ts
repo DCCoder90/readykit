@@ -17,6 +17,7 @@ import {
 	REPLACE_PHRASE,
 	stageBackup,
 	fromBuffer,
+	tableExpected,
 	upgradeTables,
 	writeBackup,
 	type Tables
@@ -34,6 +35,7 @@ import { uploadAttachment } from '#lib/server/services/attachments.ts';
 import { searchItemIds } from '#lib/server/services/search.ts';
 import { kitStatus } from '#lib/server/services/kits.ts';
 import { updatePrefs } from '#lib/server/services/prefs.ts';
+import { createView } from '#lib/server/services/views.ts';
 import { AppError } from '#lib/server/errors.ts';
 import { newId } from '#lib/server/ids.ts';
 import type { Svc } from '#lib/server/services/context.ts';
@@ -158,6 +160,7 @@ async function seed(ctx: TestCtx) {
 		filename: 'notes.txt',
 		data: new TextEncoder().encode('pantry notes')
 	});
+	await createView(svc, access, { name: 'Kits only', query: 'kits=1' });
 	const trashed = await createItem(svc, access, { name: 'Old radio' });
 	await deleteItem(svc, access, trashed.id);
 	return { user, collection, access, kit, rice, photo };
@@ -322,14 +325,19 @@ describe('backup / restore', () => {
 		});
 	});
 
-	describe.each([here, other] as const)('a backup made before user prefs (0001_init)', (kind) => {
-		it(`${here} → ${kind}: is upgraded and restored with default prefs`, async () => {
-			const old = await rearchive(backup, (m) => {
-				const manifest = JSON.parse(m.get('manifest.json')!.toString()) as object;
-				m.set(
-					'manifest.json',
-					Buffer.from(JSON.stringify({ ...manifest, schema_version: '0001_init' }))
-				);
+	/** The backup as an older schema wrote it: no saved_views (0003), and for 0001 no users.prefs. */
+	const olderBackup = (version: '0001_init' | '0002_user_prefs') =>
+		rearchive(backup, (m) => {
+			const manifest = JSON.parse(m.get('manifest.json')!.toString()) as {
+				tables: Record<string, number>;
+			};
+			const { saved_views: _gone, ...tables } = manifest.tables;
+			m.set(
+				'manifest.json',
+				Buffer.from(JSON.stringify({ ...manifest, tables, schema_version: version }))
+			);
+			m.delete('tables/saved_views.json');
+			if (version === '0001_init') {
 				const users = JSON.parse(m.get('tables/users.json')!.toString()) as Record<
 					string,
 					unknown
@@ -338,23 +346,47 @@ describe('backup / restore', () => {
 					'tables/users.json',
 					Buffer.from(JSON.stringify(users.map(({ prefs: _drop, ...u }) => u)))
 				);
-			});
+			}
+		});
+
+	describe.each([
+		['0001_init', here],
+		['0001_init', other],
+		['0002_user_prefs', here],
+		['0002_user_prefs', other]
+	] as const)('a backup made with schema %s', (version, kind) => {
+		it(`${here} → ${kind}: is upgraded and restored (default prefs, no saved views)`, async () => {
+			const old = await olderBackup(version);
 			const dst = await createTestCtx({ kind });
 			try {
 				const dir = stageDir();
 				const summary = await stageBackup(dst.svc, fromBuffer(old), dir, BIG);
-				expect(summary.upgraded_from).toBe('0001_init');
+				expect(summary.upgraded_from).toBe(version);
+				expect(summary.counts.saved_views).toBe(0);
 				await applyBackup(dst.svc, dir, null);
 				const users = await dst.svc.db.selectFrom('users').select(['id', 'prefs']).execute();
-				expect(users).toEqual([{ id: seeded.user.id, prefs: '{}' }]);
 				const [want, got] = [await dump(src.svc), await dump(dst.svc)];
-				delete (want as Partial<typeof want>).users;
-				delete (got as Partial<typeof got>).users;
+				if (version === '0001_init') {
+					expect(users).toEqual([{ id: seeded.user.id, prefs: '{}' }]);
+					delete (want as Partial<typeof want>).users;
+					delete (got as Partial<typeof got>).users;
+				}
+				expect(got.saved_views).toEqual([]);
+				expect(want.saved_views).toHaveLength(1);
+				delete (want as Partial<typeof want>).saved_views;
+				delete (got as Partial<typeof got>).saved_views;
 				expect(got).toEqual(want);
 			} finally {
 				await dst.destroy();
 			}
 		});
+	});
+
+	it('a table is only optional in backups older than the migration that added it', () => {
+		expect(tableExpected('saved_views', '0001_init')).toBe(false);
+		expect(tableExpected('saved_views', '0002_user_prefs')).toBe(false);
+		expect(tableExpected('saved_views', '0003_saved_views')).toBe(true);
+		expect(tableExpected('users', '0001_init')).toBe(true);
 	});
 
 	it('replacing existing data needs the typed confirmation, then removes the old data and files', async () => {
@@ -495,6 +527,17 @@ describe('backup / restore', () => {
 			await expectRejected(
 				src.svc,
 				await rearchive(backup, (m) => m.delete('tables/batches.json')),
+				'invalid_backup'
+			);
+		});
+		it('a current-schema backup without a table added since 0001 (saved_views)', async () => {
+			await expectRejected(
+				src.svc,
+				await rearchive(backup, (m) => {
+					const { saved_views: _gone, ...tables } = manifestOf(m).tables as Record<string, number>;
+					setManifest(m, { tables });
+					m.delete('tables/saved_views.json');
+				}),
 				'invalid_backup'
 			);
 		});

@@ -465,3 +465,20 @@ Notes: the palette's content is rendered only while it is open, so its labels an
 collide with other tests' locators. Option groups: Items (kits marked "Kit", barcode matches
 marked), Locations, Templates, Groups, Categories, Tags, then Actions and Pages. Category and tag
 results open the items list filtered by them. Decision D-99.
+
+### 9.7 — Saved views ✅
+
+| Requirement                                                                                                    | Where                                                                           | Tested by                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Migration `0003_saved_views` (id, collection, user on delete cascade, name, query, position, stamps; index)    | `db/migrations/0003_saved_views.ts`, `schema.ts`, `migrations/index.ts`         | `integration/migrations.test.ts` (both DBs)                                                                  |
+| Backups: `saved_views` backed up; `TABLE_SINCE` lets older manifests omit newer tables; upgrader for 0003      | `services/backup.ts`                                                            | `integration/backup.test.ts` (0001 and 0002 backups restore into SQLite and Postgres; 0003 without it fails) |
+| Service: list, create, change title, delete, move; read access is enough; ≤ 50; titles 1–60; canonical query   | `services/views.ts`                                                             | `integration/views.test.ts` (both DBs: CRUD, order, limit, isolation, member removal, user cascade)          |
+| Items page "Save view" dialog ("View title"), rendered only while open; lands on the canonical URL             | `routes/c/[cid]/items/+page.*` (`saveView` action)                              | e2e `desktop/views.e2e.ts`                                                                                   |
+| Sidebar "Views" group with `aria-current` when the current list's canonical query matches                      | `shell.ts` (`views`), `AppShell.svelte`, `Sidebar.svelte`                       | e2e `desktop/views.e2e.ts`                                                                                   |
+| Change title, reorder and delete on `/settings/appearance`; views as start pages (`view:<id>`, else dashboard) | `routes/settings/appearance/+page.*` (`views` action), `routes/+page.server.ts` | e2e `desktop/views.e2e.ts`                                                                                   |
+| Palette "Views" group before Actions                                                                           | `src/lib/palette.ts` `viewCommands`, `CommandPalette.svelte`                    | `unit/palette.test.ts`, e2e `desktop/views.e2e.ts`                                                           |
+
+Notes: views are per person and per collection; removing a member deletes their views of that
+collection. The palette now treats the dialog as closed as soon as the browser closes it (its
+`close` event arrives a task later), which fixes an intermittent failure of `/` right after Esc.
+Decisions D-100, D-101.

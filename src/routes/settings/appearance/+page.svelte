@@ -18,6 +18,7 @@
 		type Density,
 		type Theme
 	} from '#lib/prefs.ts';
+	import { viewLanding } from '#lib/views.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -221,12 +222,96 @@
 				>
 					<option value={LANDING_DEFAULT}>{m.nav_landing_dashboard()}</option>
 					{#each landings as i (i.id)}<option value={i.id}>{m[i.label]()}</option>{/each}
+					{#if data.views.length}
+						<optgroup label={m.views_landing_group()}>
+							{#each data.views as v (v.id)}<option value={viewLanding(v.id)}>
+									{v.name}
+								</option>{/each}
+						</optgroup>
+					{/if}
 				</select>
 				<span class="hint" id="landing-hint">{m.nav_landing_hint()}</span>
 			</div>
 		{/if}
 		<button class="primary" type="submit">{m.nav_prefs_apply()}</button>
 	</form>
+
+	{#if data.collection}
+		<h2 id="h-views">{m.views_manage_title()}</h2>
+		<p class="muted">{m.views_manage_intro()}</p>
+		{#if form && 'viewsChanged' in form}<p class="ok" role="status">{m.views_changed()}</p>{/if}
+		{#if data.views.length}
+			<ul class="card viewlist" aria-labelledby="h-views" data-testid="views-manage">
+				{#each data.views as v, n (v.id)}
+					<li>
+						<form
+							method="post"
+							action="?/views"
+							class="viewrow"
+							use:enhance={() =>
+								({ update }) =>
+									update({ reset: false })}
+						>
+							<input type="hidden" name="cid" value={data.collection.id} />
+							<input type="hidden" name="id" value={v.id} />
+							<input
+								name="name"
+								value={v.name}
+								required
+								maxlength="60"
+								autocomplete="off"
+								aria-label={m.views_title_of({ view: v.name })}
+							/>
+							<button
+								type="submit"
+								name="op"
+								value="retitle"
+								aria-label={m.views_retitle_of({ view: v.name })}
+							>
+								{m.views_retitle()}
+							</button>
+							<span class="moves">
+								<button
+									type="submit"
+									name="op"
+									value="up"
+									class="mv"
+									formnovalidate
+									disabled={n === 0}
+									aria-label={m.views_move_up({ view: v.name })}
+								>
+									<Icon name="up" size={16} />
+								</button>
+								<button
+									type="submit"
+									name="op"
+									value="down"
+									class="mv"
+									formnovalidate
+									disabled={n === data.views.length - 1}
+									aria-label={m.views_move_down({ view: v.name })}
+								>
+									<Icon name="down" size={16} />
+								</button>
+								<button
+									type="submit"
+									name="op"
+									value="delete"
+									class="mv"
+									formnovalidate
+									aria-label={m.views_delete_of({ view: v.name })}
+								>
+									<Icon name="close" size={16} />
+								</button>
+							</span>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="small muted">{m.views_manage_empty()}</p>
+		{/if}
+	{/if}
 </main>
 
 <style>
@@ -283,6 +368,24 @@
 		min-height: 32px;
 		width: 32px;
 		padding: 0;
+	}
+	.viewlist {
+		list-style: none;
+		padding: 0.25rem 0.75rem;
+	}
+	.viewlist li + li {
+		border-top: 1px solid var(--border);
+	}
+	.viewrow {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.4rem 0;
+	}
+	.viewrow input[name='name'] {
+		flex: 1 1 12rem;
+		min-width: 0;
 	}
 	.swatches {
 		display: grid;

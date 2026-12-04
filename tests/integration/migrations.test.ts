@@ -33,7 +33,8 @@ const TABLES = [
 	'history',
 	'notifiers',
 	'api_tokens',
-	'search_documents'
+	'search_documents',
+	'saved_views'
 ];
 
 describe(`migrations on ${testDbKind()}`, () => {
@@ -76,6 +77,22 @@ describe(`migrations on ${testDbKind()}`, () => {
 			.where('id', '=', 'u-prefs')
 			.executeTakeFirstOrThrow();
 		expect(row.prefs).toBe('{}');
+	});
+
+	it('0003 adds saved_views (personal, per user and collection)', async () => {
+		const table = (await t.db.introspection.getTables()).find((x) => x.name === 'saved_views');
+		expect(table?.columns.map((c) => c.name).sort()).toEqual([
+			'collection_id',
+			'created_at',
+			'id',
+			'name',
+			'position',
+			'query',
+			'updated_at',
+			'user_id'
+		]);
+		// (SQLite reports a text primary key as nullable, so the id is left out)
+		expect(table?.columns.filter((c) => c.name !== 'id').every((c) => !c.isNullable)).toBe(true);
 	});
 
 	it('seeds the unit table', async () => {

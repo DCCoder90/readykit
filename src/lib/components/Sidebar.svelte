@@ -10,13 +10,25 @@
 		type NavSection
 	} from '#lib/nav.ts';
 	import type { Prefs } from '#lib/prefs.ts';
+	import type { ShellView } from '#lib/views.ts';
 
 	let {
 		ctx,
 		nav,
 		current,
+		views = [],
+		currentView = null,
 		userName
-	}: { ctx: NavContext; nav: Prefs['nav']; current: string | null; userName: string } = $props();
+	}: {
+		ctx: NavContext;
+		nav: Prefs['nav'];
+		current: string | null;
+		/** saved views of the current collection */
+		views?: ShellView[];
+		/** id of the view matching the current items list */
+		currentView?: string | null;
+		userName: string;
+	} = $props();
 
 	const SECTION_LABELS: Record<NavSection, () => string> = {
 		inventory: m.nav_section_inventory,
@@ -46,6 +58,20 @@
 						<li>
 							<a href={navHref(i, ctx)} aria-current={current === i.id ? 'page' : undefined}>
 								<Icon name={i.icon} size={18} /><span>{m[i.label]()}</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+		{#if views.length}
+			<div class="sb-group">
+				<p class="sb-title" id="sb-views">{m.views_heading()}</p>
+				<ul aria-labelledby="sb-views" data-testid="sb-views">
+					{#each views as v (v.id)}
+						<li>
+							<a href={v.href} aria-current={currentView === v.id ? 'page' : undefined}>
+								<Icon name="view" size={18} /><span class="sb-view">{v.name}</span>
 							</a>
 						</li>
 					{/each}
@@ -178,6 +204,12 @@
 		width: 3px;
 		border-radius: 0 3px 3px 0;
 		background: var(--accent);
+	}
+	.sb-view {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.sb-foot {
 		display: flex;

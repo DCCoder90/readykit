@@ -11,7 +11,10 @@ import {
 } from '#lib/nav.ts';
 import { THEMES } from '#lib/prefs.ts';
 import { updatePrefs } from '#lib/server/services/prefs.ts';
+import { loadAccess } from '#lib/server/services/context.ts';
+import { deleteView, findOwnView, moveView, renameView } from '#lib/server/services/views.ts';
 import { shellData } from '#lib/server/shell.ts';
+import { landingViewId } from '#lib/views.ts';
 import { act, field, requireUser } from '#lib/server/web.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -69,8 +72,11 @@ export const actions: Actions = {
 		let landing = user.prefs.landing;
 		if (fd.has('landing')) {
 			landing = field(fd, 'landing');
-			if (landing !== LANDING_DEFAULT && !landingChoices(ctx).some((i) => i.id === landing))
-				return fail(400, { error: 'validation' });
+			const viewId = landingViewId(landing);
+			const ok = viewId
+				? !!(await findOwnView(event.locals.app.svc, user.id, viewId))
+				: landing === LANDING_DEFAULT || landingChoices(ctx).some((i) => i.id === landing);
+			if (!ok) return fail(400, { error: 'validation' });
 		}
 		const nav = cleanNav({
 			order,
@@ -79,5 +85,21 @@ export const actions: Actions = {
 		});
 		const r = await act(() => updatePrefs(event.locals.app.svc, user.id, { nav, landing }));
 		return r.ok ? { navApplied: true } : r.failure;
+	},
+
+	/** One saved view: change its title, move it up or down, or delete it. */
+	views: async (event) => {
+		const user = requireUser(event);
+		const fd = await event.request.formData();
+		const svc = event.locals.app.svc;
+		const id = field(fd, 'id');
+		const op = field(fd, 'op');
+		const r = await act(async () => {
+			const access = await loadAccess(svc, user.id, field(fd, 'cid'));
+			if (op === 'delete') return deleteView(svc, access, id);
+			if (op === 'up' || op === 'down') return moveView(svc, access, id, op);
+			return renameView(svc, access, id, { name: field(fd, 'name') });
+		});
+		return r.ok ? { viewsChanged: true } : r.failure;
 	}
 };

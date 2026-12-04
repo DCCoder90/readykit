@@ -6,6 +6,7 @@
 	import type { IconName } from '#lib/icons.ts';
 	import type { NavContext } from '#lib/nav.ts';
 	import { queryTokens } from '#lib/text.ts';
+	import type { ShellView } from '#lib/views.ts';
 	import {
 		HIT_GROUP,
 		HIT_ICON,
@@ -15,6 +16,7 @@
 		filterCommands,
 		highlight,
 		paletteCommands,
+		viewCommands,
 		type Command,
 		type HitGroup,
 		type PaletteHit
@@ -24,7 +26,11 @@
 	 * The command palette (Ctrl/Cmd+K, `/`, or any `[data-palette-trigger]` link). Mounted once in
 	 * AppShell. Without JavaScript the trigger links still lead to the items list.
 	 */
-	let { ctx, canWrite }: { ctx: NavContext; canWrite: boolean } = $props();
+	let {
+		ctx,
+		canWrite,
+		views = []
+	}: { ctx: NavContext; canWrite: boolean; views?: ShellView[] } = $props();
 
 	interface Option {
 		key: string;
@@ -62,6 +68,7 @@
 	const text = $derived(q.trim());
 	const tokens = $derived(queryTokens(text));
 	const commands = $derived(paletteCommands(ctx, canWrite));
+	const viewCmds = $derived(viewCommands(views));
 
 	const GROUP_HEADING: Record<HitGroup, () => string> = {
 		items: m.palette_group_items,
@@ -100,6 +107,16 @@
 			for (const [g, options] of Object.entries(byGroup) as [HitGroup, Option[]][])
 				out.push({ key: g, heading: GROUP_HEADING[g](), options });
 		}
+		// saved views (the person's own titles), before the actions
+		const viewOptions = filterCommands(viewCmds, tokens, (c) => c.label).map((c) => ({
+			key: `cmd:${c.id}`,
+			icon: c.icon,
+			label: c.label,
+			href: c.href,
+			marks: true
+		}));
+		if (viewOptions.length)
+			out.push({ key: 'views', heading: m.views_heading(), options: viewOptions });
 		const label = (c: Command) => m[c.label]();
 		const shown = filterCommands(commands, tokens, label);
 		for (const group of ['actions', 'pages'] as const) {
@@ -141,6 +158,7 @@
 	});
 
 	async function show() {
+		syncClosed();
 		if (open || !dialog) return;
 		returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		q = '';
@@ -158,7 +176,17 @@
 		dialog?.close();
 	}
 
+	/**
+	 * The browser closes the dialog (Esc) and puts focus back at once, but its `close` event comes
+	 * a task later; a key pressed in between must already see the palette closed.
+	 */
+	function syncClosed() {
+		if (open && dialog && !dialog.open) onclose();
+	}
+
 	function onclose() {
+		// a late `close` event after the palette was opened again is stale
+		if (!open || dialog?.open) return;
 		open = false;
 		clearTimeout(timer);
 		controller?.abort();
@@ -274,6 +302,7 @@
 
 	function onWindowKey(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.altKey) return;
+		syncClosed();
 		if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
 			if (open) hide();

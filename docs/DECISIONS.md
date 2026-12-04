@@ -468,3 +468,17 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   list. A native `<dialog>` with `showModal()` gives the focus trap, inert background and Esc; focus
   returns to where it was. Enter pressed before the debounced results arrive waits for them and
   opens the first result.
+- **D-100 · Saved views are personal UI state: no trash, no history.** A view is a title plus the
+  canonical items query (`toQueryString`), owned by one person in one collection, like prefs. It is
+  private, so reading the collection is enough to make one (viewers too) and nobody else sees it.
+  Deleting is final (no trash) and changes are not recorded in history; the rows go with the user
+  (on delete cascade) and with their membership. At most 50 per person and collection, titles 1–60
+  characters. The query is stored canonical so "is this the current view?" is a string compare;
+  ids in it that no longer exist simply filter to nothing, as they would in a bookmarked URL. A
+  start page can be `view:<id>`; when that view is gone, `/` falls back to the dashboard.
+- **D-101 · Backups: tables added by later migrations (`TABLE_SINCE`).** `loadStaged` used to
+  require every current backup table in the manifest, which would have made every existing backup
+  unrestorable as soon as a table was added. `TABLE_SINCE` maps a table to the migration that added
+  it; a backup whose `schema_version` is older may omit it and is read as having no rows, while a
+  backup at or after that migration must still include it. Every new migration still needs its
+  `BACKUP_UPGRADES` entry (`0003_saved_views` is an identity that defaults the table to `[]`).

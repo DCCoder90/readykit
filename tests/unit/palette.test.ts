@@ -6,8 +6,10 @@ import {
 	filterCommands,
 	highlight,
 	paletteCommands,
+	viewCommands,
 	type Command
 } from '../../src/lib/palette.ts';
+import { landingViewId, viewLanding } from '../../src/lib/views.ts';
 import type { NavContext } from '../../src/lib/nav.ts';
 import { ICONS } from '../../src/lib/icons.ts';
 import { matchesTokens, queryTokens } from '../../src/lib/text.ts';
@@ -91,5 +93,31 @@ describe('palette helpers', () => {
 
 	it('links Ctrl+Enter to the items list', () => {
 		expect(allResultsHref('c1', ' head lamp ')).toBe('/c/c1/items?q=head+lamp');
+	});
+});
+
+describe('saved views in the palette and as landing pages', () => {
+	it('lists views with their own titles and links, filtered like the other commands', () => {
+		const cmds = viewCommands([
+			{ id: 'v1', name: 'Low water', href: '/c/c1/items?q=water' },
+			{ id: 'v2', name: 'Kits', href: '/c/c1/items?kits=1' }
+		]);
+		expect(cmds[0]).toEqual({
+			id: 'view:v1',
+			group: 'views',
+			icon: 'view',
+			label: 'Low water',
+			href: '/c/c1/items?q=water'
+		});
+		expect(cmds[0].icon in ICONS).toBe(true);
+		expect(filterCommands(cmds, queryTokens('wat'), (c) => c.label).map((c) => c.id)).toEqual([
+			'view:v1'
+		]);
+	});
+
+	it('round-trips view:<id> landing values', () => {
+		expect(landingViewId(viewLanding('abc'))).toBe('abc');
+		expect(landingViewId('view:')).toBeNull();
+		expect(landingViewId('items')).toBeNull();
 	});
 });

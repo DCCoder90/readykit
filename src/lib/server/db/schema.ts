@@ -302,6 +302,17 @@ export interface SearchDocumentsTable {
 	updated_at: string;
 }
 
+/** A person's named items-list query in one collection (personal UI state: no trash, no history). */
+export interface SavedViewsTable extends Stamps {
+	id: string;
+	collection_id: string;
+	user_id: string;
+	name: string;
+	/** canonical query string, without '?' ('' = the unfiltered list) */
+	query: string;
+	position: number;
+}
+
 export interface DB {
 	users: UsersTable;
 	sessions: SessionsTable;
@@ -331,6 +342,7 @@ export interface DB {
 	notifiers: NotifiersTable;
 	api_tokens: ApiTokensTable;
 	search_documents: SearchDocumentsTable;
+	saved_views: SavedViewsTable;
 }
 
 export type Row<T extends keyof DB> = Selectable<DB[T]>;

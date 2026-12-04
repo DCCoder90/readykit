@@ -1,6 +1,6 @@
 /**
  * What the app shell (sidebar, top bar, bottom nav) needs: the user, their collections and the
- * current one. Shared by the `/c/[cid]` layout and the `/settings` and `/admin` layouts.
+ * current one, and the user's saved views there. Shared by the `/c/[cid]` layout and the `/settings` and `/admin` layouts.
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import {
@@ -10,8 +10,10 @@ import {
 	type CollectionSummary
 } from './services/collections.ts';
 import { canWrite, loadAccess, type Access } from './services/context.ts';
+import { listViews, viewHref } from './services/views.ts';
 import type { Role } from './db/schema.ts';
 import { requireUser, type SessionUser } from './web.ts';
+import type { ShellView } from '../views.ts';
 
 /** Cookie with the last collection opened (also used by `/` to pick one). */
 export const COLLECTION_COOKIE = 'rk_collection';
@@ -24,6 +26,8 @@ export interface ShellData<C extends Collection | null> {
 	collection: C;
 	role: C extends Collection ? Role : Role | null;
 	canWrite: boolean;
+	/** The user's saved views in the current collection, with their items-list links. */
+	views: ShellView[];
 }
 
 /** Inside a collection (`access` from the route). */
@@ -42,12 +46,17 @@ export async function shellData(
 		const id = collections.find((c) => c.id === last)?.id ?? collections[0]?.id;
 		if (id) access = await loadAccess(svc, user.id, id);
 	}
-	if (!access) return { user, collections, collection: null, role: null, canWrite: false };
+	if (!access)
+		return { user, collections, collection: null, role: null, canWrite: false, views: [] };
 	return {
 		user,
 		collections,
 		collection: await getCollection(svc, access),
 		role: access.role,
-		canWrite: canWrite(access)
+		canWrite: canWrite(access),
+		views: (await listViews(svc, access)).map((v) => ({
+			...v,
+			href: viewHref(access.collectionId, v.query)
+		}))
 	};
 }

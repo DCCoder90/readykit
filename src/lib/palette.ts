@@ -109,12 +109,34 @@ export function paletteCommands(ctx: NavContext, canWrite: boolean): Command[] {
 	return out;
 }
 
+/** A saved view in the palette: its label is the person's own title, not a message key. */
+export interface ViewCommand {
+	id: string;
+	group: 'views';
+	icon: IconName;
+	label: string;
+	href: string;
+}
+
+/** The person's saved views of the current collection, in their order. */
+export function viewCommands(
+	views: readonly { id: string; name: string; href: string }[]
+): ViewCommand[] {
+	return views.map((v) => ({
+		id: `view:${v.id}`,
+		group: 'views',
+		icon: 'view',
+		label: v.name,
+		href: v.href
+	}));
+}
+
 /** The commands whose (translated) label matches every word of the query. */
-export function filterCommands(
-	commands: readonly Command[],
+export function filterCommands<C>(
+	commands: readonly C[],
 	tokens: readonly string[],
-	labelOf: (c: Command) => string
-): Command[] {
+	labelOf: (c: C) => string
+): C[] {
 	return commands.filter((c) => matchesTokens(labelOf(c), tokens));
 }
 

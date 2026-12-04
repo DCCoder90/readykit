@@ -61,9 +61,29 @@ export const BACKUP_TABLES = [
 	'shopping_list',
 	'history',
 	'notifiers',
-	'api_tokens'
+	'api_tokens',
+	'saved_views'
 ] as const satisfies readonly (keyof DB)[];
 export type BackupTable = (typeof BACKUP_TABLES)[number];
+
+/**
+ * The migration that added a backed-up table (tables of `0001_init` are not listed). A backup made
+ * with an older schema has no file for such a table and is read as having none of its rows; a
+ * backup made at or after that migration must include it.
+ */
+export const TABLE_SINCE: Partial<Record<BackupTable, string>> = {
+	saved_views: '0003_saved_views'
+};
+
+/** Whether a backup made at schema `version` must contain `table`. */
+export function tableExpected(
+	table: BackupTable,
+	version: string,
+	order: string[] = Object.keys(migrations)
+): boolean {
+	const since = TABLE_SINCE[table];
+	return !since || order.indexOf(version) >= order.indexOf(since);
+}
 const CLEARED_TABLES = ['sessions', 'verifications', 'search_documents'] as const;
 
 /** Self-referencing tables: a parent row must be inserted before its children. */
@@ -111,7 +131,9 @@ export const BACKUP_UPGRADES: Record<string, Upgrader> = {
 	'0002_user_prefs': (t) => ({
 		...t,
 		users: t.users.map((u) => ({ ...u, prefs: u.prefs ?? '{}' }))
-	})
+	}),
+	// new table saved_views: older backups have none (see TABLE_SINCE)
+	'0003_saved_views': (t) => ({ ...t, saved_views: t.saved_views ?? [] })
 };
 
 /** Rows of a backup made at `from`, brought forward to the current schema. */
@@ -309,7 +331,14 @@ async function loadStaged(svc: Svc, stageDir: string): Promise<Staged> {
 
 	const raw = {} as Tables;
 	for (const name of BACKUP_TABLES) {
-		if (manifest.tables[name] === undefined) invalid(`manifest lists no ${name}`);
+		if (manifest.tables[name] === undefined) {
+			// a table added after this backup's schema: it had no rows then
+			if (!tableExpected(name, manifest.schema_version, order)) {
+				raw[name] = [];
+				continue;
+			}
+			invalid(`manifest lists no ${name}`);
+		}
 		const rows = await readJson(path.join(stageDir, 'tables', `${name}.json`));
 		if (!Array.isArray(rows)) invalid(`${name}.json is not a list of rows`);
 		if (rows.length !== manifest.tables[name])

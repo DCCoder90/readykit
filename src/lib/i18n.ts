@@ -45,6 +45,8 @@ export function errorText(code: string | undefined | null): string {
 			return m.err_feature_disabled();
 		case 'cycle':
 			return m.err_cycle();
+		case 'too_many_views':
+			return m.err_too_many_views();
 		case 'invalid_credentials':
 			return m.err_invalid_credentials();
 		default:

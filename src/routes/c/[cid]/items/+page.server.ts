@@ -14,8 +14,9 @@ import { listTaxonomy } from '#lib/server/services/taxonomy.ts';
 import { primaryPhotos } from '#lib/server/services/attachments.ts';
 import { todayIn } from '#lib/server/services/time.ts';
 import { dateOfTimestamp } from '#lib/dates.ts';
-import { collectionAccess } from '#lib/server/web.ts';
-import type { PageServerLoad } from './$types';
+import { createView } from '#lib/server/services/views.ts';
+import { act, collectionAccess, field } from '#lib/server/web.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 /** Rows shown on the page; the CSV export takes more. */
 const PAGE_LIMIT = 500;
@@ -72,6 +73,8 @@ export const load: PageServerLoad = async (event) => {
 		items: rows.map((r) => ({ ...r, updated_on: dateOfTimestamp(r.updated_at, access.timezone) })),
 		capped,
 		limit: PAGE_LIMIT,
+		/** canonical query: what "Save view" stores, and how the shell marks the matching view */
+		viewQuery: qs,
 		today: todayIn(access.timezone, svc.now()),
 		soonDays: coll.digest_days,
 		sortLinks,
@@ -89,4 +92,15 @@ export const load: PageServerLoad = async (event) => {
 		categories: await listTaxonomy(svc, access, 'category'),
 		tags: await listTaxonomy(svc, access, 'tag')
 	};
+};
+
+export const actions: Actions = {
+	/** "Save view": the posted query (normalised by the service) under the person's title. */
+	saveView: async (event) => {
+		const access = await collectionAccess(event);
+		const fd = await event.request.formData();
+		const input = { name: field(fd, 'name'), query: field(fd, 'query') };
+		const r = await act(() => createView(event.locals.app.svc, access, input), input);
+		return r.ok ? { viewSaved: r.value.id } : r.failure;
+	}
 };

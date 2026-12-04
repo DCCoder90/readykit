@@ -248,6 +248,12 @@ export async function removeMember(svc: Svc, access: Access, membershipId: strin
 			.where('user_id', '=', m.user_id)
 			.where('revoked_at', 'is', null)
 			.execute();
+		// and their saved views of it (personal, no history)
+		await s.db
+			.deleteFrom('saved_views')
+			.where('collection_id', '=', access.collectionId)
+			.where('user_id', '=', m.user_id)
+			.execute();
 		await recordHistory(s, access, 'membership', m.id, 'delete', m, null);
 	});
 }

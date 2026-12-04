@@ -23,7 +23,8 @@ export type ErrorCode =
 	| 'instance_not_empty'
 	| 'confirmation_mismatch'
 	| 'feature_disabled'
-	| 'cycle';
+	| 'cycle'
+	| 'too_many_views';
 
 const STATUS: Record<ErrorCode, number> = {
 	not_found: 404,
@@ -46,7 +47,8 @@ const STATUS: Record<ErrorCode, number> = {
 	instance_not_empty: 409,
 	confirmation_mismatch: 400,
 	feature_disabled: 403,
-	cycle: 400
+	cycle: 400,
+	too_many_views: 409
 };
 
 export interface Issue {

@@ -1,11 +1,14 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { enhance } from '$app/forms';
 	import { m } from '#lib/paraglide/messages.js';
+	import FormError from '#lib/components/FormError.svelte';
 	import { fmtDate, fmtNumber } from '#lib/format.ts';
 	import { dueState } from '#lib/dates.ts';
 	import LocationOptions from '#lib/components/LocationOptions.svelte';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	const base = $derived(`/c/${data.collection.id}`);
 	const f = $derived(data.query.filters);
 
@@ -56,6 +59,22 @@
 			default:
 				return m.items_chip_kits();
 		}
+	}
+
+	// "Save view": the dialog's contents exist only while it is open
+	let viewDialog: HTMLDialogElement | undefined = $state();
+	let viewOpen = $state(false);
+	let viewError = $state<{ error?: string; issues?: { path: string; message: string }[] } | null>(
+		null
+	);
+	async function openViewDialog() {
+		viewError = null;
+		viewOpen = true;
+		await tick();
+		viewDialog?.showModal();
+	}
+	function closeViewDialog() {
+		viewDialog?.close();
 	}
 
 	const tone = (date: string | null) => {
@@ -172,12 +191,20 @@
 
 	<div class="row spread results">
 		<p class="small muted" aria-live="polite">{m.search_results({ count: data.items.length })}</p>
-		{#if data.items.length}
-			<a class="btn" href={data.exportHref} download data-testid="export-csv">
-				{m.items_export_csv()}
-			</a>
-		{/if}
+		<div class="row">
+			<button type="button" onclick={openViewDialog} data-testid="save-view">
+				{m.views_open_dialog()}
+			</button>
+			{#if data.items.length}
+				<a class="btn" href={data.exportHref} download data-testid="export-csv">
+					{m.items_export_csv()}
+				</a>
+			{/if}
+		</div>
 	</div>
+	{#if form && 'viewSaved' in form}
+		<p class="ok small" role="status">{m.views_created()}</p>
+	{/if}
 	{#if data.capped}
 		<p class="warn small" data-testid="items-capped">{m.items_capped({ count: data.limit })}</p>
 	{/if}
@@ -244,6 +271,53 @@
 	{:else}
 		<p class="empty">{m.search_no_results()}</p>
 	{/if}
+
+	<dialog
+		bind:this={viewDialog}
+		class="viewdlg"
+		aria-labelledby="h-view"
+		onclose={() => (viewOpen = false)}
+	>
+		{#if viewOpen}
+			<form
+				method="post"
+				action={data.viewQuery ? `?${data.viewQuery}&/saveView` : '?/saveView'}
+				class="stack"
+				use:enhance={() =>
+					async ({ result, update }) => {
+						if (result.type === 'success') {
+							await update();
+							closeViewDialog();
+						} else if (result.type === 'failure') {
+							viewError = (result.data as typeof viewError) ?? { error: 'internal' };
+						} else await update();
+					}}
+			>
+				<h2 id="h-view">{m.views_dialog_title()}</h2>
+				<p class="small muted">{m.views_dialog_intro()}</p>
+				<FormError error={viewError?.error} issues={viewError?.issues} />
+				<input type="hidden" name="query" value={data.viewQuery} />
+				<div class="field">
+					<label for="view-title">{m.views_title_label()}</label>
+					<!-- svelte-ignore a11y_autofocus -->
+					<input
+						id="view-title"
+						name="name"
+						required
+						maxlength="60"
+						autocomplete="off"
+						aria-describedby="view-title-hint"
+						autofocus
+					/>
+					<span class="hint" id="view-title-hint">{m.views_title_hint()}</span>
+				</div>
+				<div class="row">
+					<button class="primary" type="submit">{m.views_submit()}</button>
+					<button type="button" onclick={closeViewDialog}>{m.action_cancel()}</button>
+				</div>
+			</form>
+		{/if}
+	</dialog>
 </main>
 
 <style>
@@ -300,6 +374,21 @@
 		border-radius: 6px;
 		vertical-align: middle;
 		margin-right: 0.5rem;
+	}
+	.viewdlg {
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface);
+		color: var(--text);
+		padding: 1.1rem 1.25rem;
+		width: min(26rem, calc(100vw - 2rem));
+		box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+	}
+	.viewdlg::backdrop {
+		background: rgb(0 0 0 / 0.4);
+	}
+	.viewdlg h2 {
+		margin-top: 0;
 	}
 	.arrow {
 		margin-left: 0.25rem;
