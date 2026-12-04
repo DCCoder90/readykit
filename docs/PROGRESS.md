@@ -482,3 +482,30 @@ Notes: views are per person and per collection; removing a member deletes their 
 collection. The palette now treats the dialog as closed as soon as the browser closes it (its
 `close` event arrives a task later), which fixes an intermittent failure of `/` right after Esc.
 Decisions D-100, D-101.
+
+### 9.8 — Offline alignment, docs, v0.4.0 ✅
+
+| Requirement                                                                                                     | Where                                     | Tested by                                                             |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------- |
+| Offline page: one `<nav aria-label="Main">` with icons, a sidebar from 768px and a bottom bar below; same links | `routes/offline/+page.svelte`             | e2e `offline.e2e.ts` (nav link, Locations link, `offline-*` test ids) |
+| Offline page applies the mirrored prefs (theme, accent, density)                                                | `routes/offline/+page.svelte` (`onMount`) | e2e `appearance.e2e.ts` (`/offline` is dark)                          |
+| Guard: no shell or palette string contains a word the e2e locators look for (listed exceptions)                 | `tests/unit/shell-labels.test.ts`         | `npm run test:unit`                                                   |
+| Docs: PLAN screens and API (`stats`, shell, palette, views, CSV), README "Using readykit", D-102                | `docs/PLAN.md`, `README.md`, `DECISIONS`  | by hand                                                               |
+| Version 0.4.0                                                                                                   | `package.json`, `package-lock.json`       | backups record it as `app_version`                                    |
+
+Notes: the offline page cannot use `AppShell` (prerendered, no session), so its navigation copies
+the sidebar's and bottom nav's look with scoped styles. Item lists there stay lists (the offline
+e2e counts `li` rows). Decision D-102.
+
+### Phase 9 summary
+
+- 8 sub-phases (9.1–9.8), each committed after a passing gate. Two additive migrations:
+  `0002_user_prefs` (a `users.prefs` column) and `0003_saved_views` (a table); both have backup
+  upgraders, and backups from 0.3.0 restore on both databases.
+- New: desktop shell (sidebar, top bar), themes and per-user appearance, dashboard charts and
+  widgets, items table with sort, attention filters and CSV export, quick find (`Ctrl K`), saved
+  views, `GET /api/v1/stats`. Decisions D-91 to D-102.
+- Final gate (both databases): check 0 errors / 0 warnings · lint clean · vitest 564 tests in 75
+  files (unit, int-sqlite, int-postgres) · coverage (lines): services 97.0%, notify 99.1% · build ·
+  e2e 94 (38 + 38 phone, 8 + 8 desktop at 1440×900, 2 setup).
+- Version **0.4.0**.

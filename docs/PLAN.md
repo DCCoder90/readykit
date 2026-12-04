@@ -146,10 +146,14 @@ Every domain table carries `collection_id`, `created_at`, `updated_at`, `deleted
   - **Apprise** (POST to an `apprise-api` server URL; Apprise itself is Python, so it is not embedded)
 - **iCal:** per-user secret URL `/ical/<token>.ics` listing upcoming inspection points and expiries as all-day events.
 - **REST API `/api/v1`** (Bearer tokens, read or write scope, OpenAPI at `/api/v1/openapi.json`):
-  - read: items, locations, kits (with status), groups (with totals), shopping list, upcoming
+  - read: items, locations, kits (with status), groups (with totals), shopping list, upcoming,
+    `stats` (collection metrics for dashboards: counts, kits by status, readiness, expiries ahead,
+    usage, inspections, activity; `?days=30|90|365&horizon=1–365&include=…`; added in v0.4)
   - write: record inspection, use, add batch, flag restock
 
-  This is what external tools (assistants, dashboards, scripts) use.
+  This is what external tools (assistants, dashboards, scripts) use. Two session-only (not API)
+  endpoints serve the UI: `GET /c/<cid>/items/export.csv` (the items list as CSV) and
+  `GET /c/<cid>/search.json` (quick find); see D-97 and D-99.
 
 - **Barcodes:** camera scan (BarcodeDetector API, with a JS fallback library).
   - An existing match in the collection opens the item, with quick Use / Add batch.
@@ -164,9 +168,10 @@ Every domain table carries `collection_id`, `created_at`, `updated_at`, `deleted
 - **Import:** upload the file, the app validates the manifest/schema version (migrating older backups forward), and shows a summary before applying. v1 restores into an **empty instance** (or replaces everything after a typed confirmation).
 - A CI test does backup → restore → compare on both DBs.
 
-## Screens (phone-first)
+## Screens (phone-first; desktop shell since v0.4)
 
-1. **Dashboard:** pinned group tiles; lists for overdue / due soon / expiring / rotate soon / kits needing attention / restock / needs first test. Collection switcher in the header.
+0. **Shell (v0.4):** from 768px a sidebar (grouped sections, pinned pages, saved views, sign out) and a top bar (collection switcher, quick find, Scan, New item, light/dark); below 768px the top bar and a bottom nav (Home, Locations, Items, Shopping, More). Only one navigation is displayed at a time (D-93). **Quick find** (`Ctrl K` / `/`): a command palette over items, barcodes, locations, templates, groups, categories, tags, saved views, actions and pages (D-99).
+1. **Dashboard:** KPI tiles (linking to the filtered items list), charts (expiries ahead, kit status, usage over 30/90/365 days, readiness), pinned group tiles; lists for overdue / due soon / expiring / rotate soon / kits needing attention / restock / needs first test. Widgets can be hidden and reordered (D-96).
 2. **Location page** (QR target `/l/<slug>`): breadcrumb, photo, contents, subtree totals.
 3. **Item page:** badges, batches, inspection points (each with history and "Inspect"), Use, attachments, history.
 4. **Kit page:** contents, template checklist (✓/✗ per line), kit status, inspection points.
@@ -175,11 +180,11 @@ Every domain table carries `collection_id`, `created_at`, `updated_at`, `deleted
 7. **Groups:** totals, progress, days of supply, member breakdown.
 8. **Shopping list.**
 9. **Scan:** camera scan → match or create.
-10. **Search / browse** with filters.
+10. **Items list / search:** a sortable table (cards on phones) with filters (location, category, tag, status, kits, attention), **CSV export** of the same list, and **saved views** (D-97, D-98, D-100).
 11. **Trash · History.**
 12. **Settings:**
     - collection: members, timezone, units, notifiers, digest time
-    - user: unit system, iCal URL, API tokens
+    - user: unit system, iCal URL, API tokens; **Appearance** (theme, accent, density, sidebar order/pins/hidden pages, start page, saved views)
     - admin: backup/restore, OIDC status, storage status, Open Food Facts toggle
     - kit templates, categories/tags, QR label sheet PDF
 
@@ -188,6 +193,7 @@ Every domain table carries `collection_id`, `created_at`, `updated_at`, `deleted
 - **v0.1 (first usable):** collections, locations, items, batches, decimal qty, units + metric/imperial, kits + templates, inspection points + stored due dates, Use/rotate, groups, attachments (local + S3), search, trash + history, shopping list, local auth, PWA read-only offline, manual backup/restore, translation-ready UI.
 - **v0.2:** reminders (iCal, webhook, ntfy, Apprise), barcode scan + Open Food Facts, QR label sheets, REST API + tokens (external-tool integration starts here).
 - **v0.3:** OIDC, polish/docs for public release.
+- **v0.4:** UI overhaul: desktop shell with sidebar, themes and per-user appearance, dashboard charts and widgets, items table with attention filters and CSV export, quick find, saved views, `GET /api/v1/stats`.
 
 ## Deferred (follow-ups)
 

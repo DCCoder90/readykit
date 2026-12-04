@@ -405,7 +405,7 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   at one width follow the same rule. Shell labels avoid words that field labels use (Name, Search,
   Collection, Kit, Date, …) because hidden elements still count for label lookups. Section titles in
   the sidebar are not headings, so page heading structure is unchanged. One registry
-  (`src/lib/nav.ts`) drives the sidebar, `/more`, the landing choices and later the palette; Home and
+  (`src/lib/nav.ts`) drives the sidebar, `/more`, the landing choices and the palette; Home and
   Your settings cannot be hidden, and hidden pages stay on `/more`.
 - **D-94 · Icons are inline SVG from Lucide shapes.** About 30 icons live as shape data in
   `src/lib/icons.ts` (with Lucide's ISC notice) and are rendered by `Icon.svelte` as `aria-hidden`
@@ -482,3 +482,11 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   it; a backup whose `schema_version` is older may omit it and is read as having no rows, while a
   backup at or after that migration must still include it. Every new migration still needs its
   `BACKUP_UPGRADES` entry (`0003_saved_views` is an identity that defaults the table to `[]`).
+- **D-102 · The offline page keeps its own single navigation; shell strings are guarded.** The
+  prerendered `/offline` page cannot use `AppShell` (no server data, no session, hash routes over
+  the snapshot), so it has one `<nav aria-label="Main">` of its own that is laid out as a sidebar
+  from 768px and as a fixed bottom bar below. It reuses `Icon` and the shell's tokens and spacing,
+  and keeps its link texts and `offline-*` test ids. Because the shell and palette are on almost
+  every page, `tests/unit/shell-labels.test.ts` reads the message keys those components use and
+  fails when one contains a word the e2e locators look for (D-93); the few pre-existing exceptions
+  are listed, with reasons, in that test.

@@ -22,7 +22,13 @@ offline.
   expire, and keep a shopping list that fills itself.
 - **Items list** as a sortable table (name, quantity, next due, expiry, location, last change) with
   filters for what needs attention (overdue, due soon, expiring, expired, to restock), and
-  **CSV export** of exactly what the list shows (opens in any spreadsheet app).
+  **CSV export** of exactly what the list shows (opens in any spreadsheet app). Save any filtered
+  list as a **view** in the sidebar.
+- **Dashboard** with charts (expiries ahead, kit status, usage over 30/90/365 days, readiness) and
+  widgets you can hide and reorder.
+- **Quick find** (`Ctrl K`) for items, barcodes, places and pages.
+- **Appearance:** light, dark or system theme, an accent colour, compact or comfortable density,
+  and your own sidebar order, pinned pages and start page.
 - **Groups** add up the same kind of thing across items ("drinking water: 84 L").
 - **Reminders** by calendar feed (iCal), webhook, [ntfy](https://ntfy.sh) or
   [Apprise](https://github.com/caronc/apprise).
@@ -32,7 +38,8 @@ offline.
 - **Single sign-on** with any OpenID Connect provider (optional).
 - **Backup and restore** of everything (data and files) as one file, across SQLite and PostgreSQL
   in either direction.
-- English UI, ready for translation. Accessible and phone-first.
+- English UI, ready for translation. Accessible, with a sidebar layout on desktop and a bottom bar on
+  phones.
 
 ## Quick start
 
@@ -244,6 +251,26 @@ and, when a signing secret is set, `X-Readykit-Signature: sha256=<hex HMAC-SHA25
 ```
 
 ntfy and Apprise get a short Markdown version of the same digest.
+
+## Using readykit
+
+- **Layout.** On a computer (768 px and wider) the sidebar lists every page, grouped into Inventory,
+  Plan, Organize and Account; the top bar has quick find, Scan, New item and the light/dark switch.
+  On a phone the same pages are in the bottom bar (Home, Locations, Items, Shopping) and under
+  **More**.
+- **Dashboard.** Tiles for what needs attention link straight to the filtered items list. Charts
+  show expiries in the coming weeks, kit status, usage and group readiness; each chart has its
+  numbers as a table underneath. **Customize** hides or reorders widgets.
+- **Items list.** Sort by any column header, filter by location, category, tag, status, kits or
+  what needs attention, then **Export CSV** to download exactly that list. Values that a
+  spreadsheet would run as a formula are escaped. **Save view** keeps the current filters and sort
+  in the sidebar's **Views** group (they are yours alone, per collection).
+- **Quick find.** `Ctrl K`, `/`, the **Quick find** box in the top bar, or the search icon on a phone. See [Keyboard shortcuts](#keyboard-shortcuts).
+- **Appearance** (**Settings › Appearance**): theme, accent colour (presets or any colour, with text
+  contrast picked for you), density (compact applies on wider screens only, so touch targets stay
+  large on phones), which pages the sidebar pins, hides or orders first, your start page (the
+  dashboard, most list pages or a saved view), and the names and order of your saved views. The offline
+  view uses the appearance of the last person who signed in on that device.
 
 ## Keyboard shortcuts
 
