@@ -5,11 +5,21 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { applyHtmlAttrs, DEFAULT_PREFS, htmlAttrs, mirrorPrefs } from '#lib/prefs.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 	let online = $state(true);
 	const onOfflinePage = $derived(page.url.pathname.startsWith('/offline'));
+
+	// The server renders the <html> theme attributes; after a change without a full load (e.g. the
+	// appearance form) they are re-applied here. The prefs are mirrored for the static offline page.
+	$effect(() => {
+		if (onOfflinePage) return;
+		const prefs = data.user?.prefs ?? null;
+		applyHtmlAttrs(document.documentElement, htmlAttrs(prefs ?? DEFAULT_PREFS));
+		mirrorPrefs(prefs);
+	});
 
 	// Edit controls are disabled while the browser is offline (PLAN › Offline: no queued edits).
 	const EDIT_CONTROLS =

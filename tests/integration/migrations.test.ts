@@ -52,6 +52,32 @@ describe(`migrations on ${testDbKind()}`, () => {
 		for (const name of TABLES) expect(tables).toContain(name);
 	});
 
+	it('0002 adds users.prefs (text, not null, default {})', async () => {
+		const users = (await t.db.introspection.getTables()).find((x) => x.name === 'users');
+		const col = users?.columns.find((c) => c.name === 'prefs');
+		expect(col).toMatchObject({ isNullable: false, hasDefaultValue: true });
+		await t.db
+			.insertInto('users')
+			.values({
+				id: 'u-prefs',
+				name: 'P',
+				email: 'p@example.test',
+				email_verified: 0,
+				image: null,
+				unit_system: 'metric',
+				is_instance_admin: 0,
+				created_at: 'x',
+				updated_at: 'x'
+			})
+			.execute();
+		const row = await t.db
+			.selectFrom('users')
+			.select('prefs')
+			.where('id', '=', 'u-prefs')
+			.executeTakeFirstOrThrow();
+		expect(row.prefs).toBe('{}');
+	});
+
 	it('seeds the unit table', async () => {
 		const units = await t.db.selectFrom('units').selectAll().orderBy('code').execute();
 		expect(units).toHaveLength(UNIT_SEED.length);

@@ -15,6 +15,7 @@
 <main class="page narrow">
 	<p><a href="/">{m.back_home()}</a></p>
 	<h1>{m.user_settings()}</h1>
+	<p><a href="/settings/appearance">{m.appearance_title()}</a></p>
 	<FormError error={form?.error} issues={form?.issues} />
 	{#if form && 'saved' in form}<p class="ok" role="status">{m.saved()}</p>{/if}
 	<form method="post" action="?/profile" class="card stack">

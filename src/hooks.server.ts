@@ -10,6 +10,7 @@ import { backgroundAppUrl } from '#lib/server/config.ts';
 import { applyLogLevel } from '#lib/server/log.ts';
 import { startScheduler } from '#lib/server/scheduler.ts';
 import { bodyLimitFor, limitBody } from '#lib/server/body-limit.ts';
+import { DEFAULT_PREFS, htmlAttrs, parsePrefs } from '#lib/prefs.ts';
 
 const appPromise = () => initApp({ authPlugins: [sveltekitCookies(getRequestEvent)] });
 
@@ -43,7 +44,7 @@ const handleApp: Handle = async ({ event, resolve }) => {
 	if (session) {
 		const extra = await app.svc.db
 			.selectFrom('users')
-			.select(['unit_system', 'is_instance_admin'])
+			.select(['unit_system', 'is_instance_admin', 'prefs'])
 			.where('id', '=', session.user.id)
 			.executeTakeFirst();
 		if (extra) {
@@ -52,7 +53,8 @@ const handleApp: Handle = async ({ event, resolve }) => {
 				name: session.user.name,
 				email: session.user.email,
 				unit_system: extra.unit_system,
-				is_instance_admin: !!extra.is_instance_admin
+				is_instance_admin: !!extra.is_instance_admin,
+				prefs: parsePrefs(extra.prefs)
 			};
 			event.locals.sessionId = session.session.id;
 		}
@@ -69,8 +71,11 @@ const handleBodyLimit: Handle = async ({ event, resolve }) => {
 	return resolve({ ...event, request: limited });
 };
 
+// The <html> placeholders are always replaced: the user's theme, density and accent are rendered by
+// the server (no flash of the wrong theme), defaults without a user (login, prerendered /offline).
 const handleParaglide: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ request, locale }) => {
+		const attrs = htmlAttrs(event.locals.user?.prefs ?? DEFAULT_PREFS);
 		return resolve(
 			{ ...event, request },
 			{
@@ -78,6 +83,9 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					html
 						.replace('%paraglide.lang%', locale)
 						.replace('%paraglide.dir%', getTextDirection(locale))
+						.replace('%rk.theme%', attrs.theme)
+						.replace('%rk.density%', attrs.density)
+						.replace('%rk.style%', attrs.style)
 			}
 		);
 	});

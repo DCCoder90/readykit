@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { applyHtmlAttrs, htmlAttrs, mirroredPrefs } from '#lib/prefs.ts';
 	import { fmtBytes, fmtDate, fmtDateTime, fmtNumber, fmtPercent } from '#lib/format.ts';
 	import { intervalText, kitStateClass, kitStateText, reasonText } from '#lib/labels.ts';
 	import Checklist from '#lib/components/Checklist.svelte';
@@ -44,6 +45,8 @@
 	const base = $derived(col ? `#/c/${col.id}` : '#/');
 
 	onMount(() => {
+		// the static shell is prerendered with default attributes; use the last signed-in user's prefs
+		applyHtmlAttrs(document.documentElement, htmlAttrs(mirroredPrefs()));
 		const sync = () => {
 			hash = location.hash;
 			const r = parseRoute(location.hash);

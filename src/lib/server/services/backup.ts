@@ -103,10 +103,16 @@ export interface BackupSummary {
 /**
  * Upgraders for backups made with an older schema: keyed by migration name, each turns rows shaped
  * for the previous schema into rows for that migration's schema. Add one with every migration that
- * changes a backed-up table (there is only the initial schema so far).
+ * changes a backed-up table, and one (an identity) for migrations that change none.
  */
 export type Upgrader = (tables: Tables) => Tables;
-export const BACKUP_UPGRADES: Record<string, Upgrader> = {};
+export const BACKUP_UPGRADES: Record<string, Upgrader> = {
+	// users.prefs (JSON text, '{}' = all defaults)
+	'0002_user_prefs': (t) => ({
+		...t,
+		users: t.users.map((u) => ({ ...u, prefs: u.prefs ?? '{}' }))
+	})
+};
 
 /** Rows of a backup made at `from`, brought forward to the current schema. */
 export function upgradeTables(

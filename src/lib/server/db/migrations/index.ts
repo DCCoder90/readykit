@@ -1,5 +1,6 @@
 import type { Migration } from 'kysely/migration';
 import * as m0001 from './0001_init';
+import * as m0002 from './0002_user_prefs';
 
 /**
  * Static migration list (bundled into the server build, no filesystem scanning).
@@ -7,7 +8,8 @@ import * as m0001 from './0001_init';
  * The backup manifest's `schema_version` is the name of the last migration.
  */
 export const migrations: Record<string, Migration> = {
-	'0001_init': m0001
+	'0001_init': m0001,
+	'0002_user_prefs': m0002
 };
 
 export const SCHEMA_VERSION = Object.keys(migrations).at(-1) as string;

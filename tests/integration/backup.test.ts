@@ -33,6 +33,7 @@ import { createTaxonomy } from '#lib/server/services/taxonomy.ts';
 import { uploadAttachment } from '#lib/server/services/attachments.ts';
 import { searchItemIds } from '#lib/server/services/search.ts';
 import { kitStatus } from '#lib/server/services/kits.ts';
+import { updatePrefs } from '#lib/server/services/prefs.ts';
 import { AppError } from '#lib/server/errors.ts';
 import { newId } from '#lib/server/ids.ts';
 import type { Svc } from '#lib/server/services/context.ts';
@@ -51,6 +52,7 @@ const stageDir = () => path.join(tmp, newId());
 async function seed(ctx: TestCtx) {
 	const { svc } = ctx;
 	const { user, collection, access } = await ownerWithCollection(svc);
+	await updatePrefs(svc, user.id, { theme: 'dark', accent: 'plum', nav: { pinned: ['items'] } });
 	const now = svc.now().toISOString();
 	await svc.db
 		.insertInto('accounts')
@@ -316,6 +318,41 @@ describe('backup / restore', () => {
 				expect(await dump(back.svc)).toEqual(await dump(src.svc));
 			} finally {
 				await back.destroy();
+			}
+		});
+	});
+
+	describe.each([here, other] as const)('a backup made before user prefs (0001_init)', (kind) => {
+		it(`${here} → ${kind}: is upgraded and restored with default prefs`, async () => {
+			const old = await rearchive(backup, (m) => {
+				const manifest = JSON.parse(m.get('manifest.json')!.toString()) as object;
+				m.set(
+					'manifest.json',
+					Buffer.from(JSON.stringify({ ...manifest, schema_version: '0001_init' }))
+				);
+				const users = JSON.parse(m.get('tables/users.json')!.toString()) as Record<
+					string,
+					unknown
+				>[];
+				m.set(
+					'tables/users.json',
+					Buffer.from(JSON.stringify(users.map(({ prefs: _drop, ...u }) => u)))
+				);
+			});
+			const dst = await createTestCtx({ kind });
+			try {
+				const dir = stageDir();
+				const summary = await stageBackup(dst.svc, fromBuffer(old), dir, BIG);
+				expect(summary.upgraded_from).toBe('0001_init');
+				await applyBackup(dst.svc, dir, null);
+				const users = await dst.svc.db.selectFrom('users').select(['id', 'prefs']).execute();
+				expect(users).toEqual([{ id: seeded.user.id, prefs: '{}' }]);
+				const [want, got] = [await dump(src.svc), await dump(dst.svc)];
+				delete (want as Partial<typeof want>).users;
+				delete (got as Partial<typeof got>).users;
+				expect(got).toEqual(want);
+			} finally {
+				await dst.destroy();
 			}
 		});
 	});

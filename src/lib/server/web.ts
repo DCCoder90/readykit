@@ -3,6 +3,7 @@ import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { AppError, type ErrorCode, type Issue } from './errors.ts';
 import { loadAccess, type Access } from './services/context.ts';
 import type { AppContext } from './app.ts';
+import type { Prefs } from '../prefs.ts';
 
 export interface SessionUser {
 	id: string;
@@ -10,6 +11,8 @@ export interface SessionUser {
 	email: string;
 	unit_system: 'metric' | 'imperial';
 	is_instance_admin: boolean;
+	/** UI preferences (users.prefs), parsed tolerantly. */
+	prefs: Prefs;
 }
 
 type Ev = Pick<RequestEvent, 'locals' | 'url'>;

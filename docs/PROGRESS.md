@@ -360,3 +360,22 @@ Self-review:
   as cross-site, so a zero-config container could not even register. Regression test
   `tests/e2e/zero-config.e2e.ts` (both databases; shown to fail without the fix). It also checks
   that a cross-site form post is still refused.
+
+## Phase 9 — UI overhaul (desktop-first shell, metrics, palette, customization)
+
+Plan: `~/.claude/plans/hazy-popping-pinwheel-…md` (8 sub-phases; each passes the gate on its own).
+
+### 9.1 — Design tokens, theming and the prefs foundation ✅
+
+| Requirement                                                                        | Where                                                                          | Tested by                                                                                                          |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `users.prefs` JSON column (additive migration), schema type, backup upgrader       | `db/migrations/0002_user_prefs.ts`, `schema.ts`, `backup.ts` `BACKUP_UPGRADES` | `integration/migrations.test.ts` (column, default); `backup.test.ts` › a 0001_init backup restores on both engines |
+| Shared prefs model: zod schema, defaults, tolerant parse, presets, contrast, attrs | `src/lib/prefs.ts`                                                             | `unit/prefs.test.ts` (broken input, strict hex, merge, WCAG contrast, preset readability)                          |
+| `getPrefs` / `updatePrefs` (validate, merge, write)                                | `services/prefs.ts`                                                            | `integration/prefs.test.ts` (both DBs)                                                                             |
+| Server-rendered theme, density, accent (no flash); defaults without a user         | `app.html`, `hooks.server.ts`, `web.ts` `SessionUser.prefs`                    | e2e `appearance.e2e.ts` (SSR HTML has `data-theme="dark"`; login and `/offline` get defaults)                      |
+| Token rewrite: `light-dark()`, `[data-theme]`, accent vars, compact ≥768px, charts | `src/app.css`                                                                  | e2e (dark background after reload); `npm run check`                                                                |
+| CSS debt: one `.tiles`, `.ok` defined, `.page.wide`                                | `src/app.css`                                                                  | by hand                                                                                                            |
+| Appearance page (theme, accent swatches + colour picker, density; `?/save`)        | `routes/settings/appearance`, links on `/settings` and `/c/[cid]/more`         | e2e `appearance.e2e.ts` (preset and custom accent, live update, reload)                                            |
+| Offline page applies the prefs mirrored to `localStorage`                          | `routes/+layout.svelte`, `routes/offline/+page.svelte`                         | e2e `appearance.e2e.ts` (`/offline` is dark)                                                                       |
+
+Decisions D-91, D-92.

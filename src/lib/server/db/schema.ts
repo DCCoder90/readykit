@@ -30,6 +30,8 @@ export interface UsersTable extends Stamps {
 	image: string | null;
 	unit_system: 'metric' | 'imperial';
 	is_instance_admin: Bool;
+	/** JSON text of per-user UI preferences (see #lib/prefs.ts); '{}' means all defaults. */
+	prefs: ColumnType<string, string | undefined, string>;
 }
 export interface SessionsTable extends Stamps {
 	id: string;

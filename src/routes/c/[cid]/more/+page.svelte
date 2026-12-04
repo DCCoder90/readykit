@@ -27,6 +27,7 @@
 	<h2>{m.more_account({ name: data.user.name })}</h2>
 	<ul class="list">
 		<li><a class="rowlink" href="/settings">{m.user_settings()}</a></li>
+		<li><a class="rowlink" href="/settings/appearance">{m.appearance_title()}</a></li>
 		{#if data.user.is_instance_admin}<li>
 				<a class="rowlink" href="/admin">{m.admin_title()}</a>
 			</li>{/if}

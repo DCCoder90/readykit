@@ -379,3 +379,23 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   fills in `http` when a request has none. A cross-site form cannot set that header, so the CSRF
   check still works (the regression test checks both, and fails without the fix). Setting
   `APP_URL` remains the recommendation for production.
+
+## Phase 9 — UI overhaul
+
+- **D-91 · Per-user prefs in one JSON column.** `users.prefs` (migration `0002_user_prefs`, text,
+  not null, default `'{}'`) holds theme, accent, density, navigation and dashboard choices as JSON.
+  One additive column is safe to forward-migrate on production Postgres, needs no extra query (the
+  request hook already reads `users`), and is backed up with `users` (`BACKUP_UPGRADES` fills `'{}'`
+  for older backups). Reading is tolerant (`parsePrefs` keeps each valid field and defaults the
+  rest); writing is strict (`updatePrefs` validates a patch with zod and merges `nav`/`dashboard`
+  one level deep). A custom accent must match `^#[0-9a-f]{6}$`, because it is written into the
+  `style` attribute on `<html>`; `htmlAttrs` falls back to the default accent for anything else.
+- **D-92 · Themes with `light-dark()` and server-rendered attributes.** Every colour token is a
+  `light-dark()` pair, and `<html data-theme>` sets `color-scheme` (`system` follows the OS, `light`
+  and `dark` force one), replacing the duplicated `prefers-color-scheme` block. The server writes
+  `data-theme`, `data-density` and the accent variables (`--accent-l/-d`, `--accent-text-l/-d`) into
+  `app.html` placeholders on every response, so there is no flash of the wrong theme; without a user
+  (login, the prerendered `/offline`) the defaults are written. The root layout re-applies them after
+  in-page changes and mirrors the prefs to `localStorage`, which the static offline page applies on
+  mount. `light-dark()` needs Chrome/Edge 123, Firefox 120, Safari 17.5 (all 2024). Compact density
+  applies from 768px only, so phones keep 44px touch targets.

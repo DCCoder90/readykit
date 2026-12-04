@@ -1,29 +1,60 @@
-/* readykit — phone-first base styles. No framework; CSS custom properties for theming. */
+/*
+ * readykit — base styles. No framework; CSS custom properties for theming.
+ *
+ * Themes: every colour token is a light-dark() pair. <html data-theme> (rendered by the server from
+ * the user's prefs) sets color-scheme: "system" follows the OS, "light"/"dark" force one.
+ * The accent comes from --accent-l/--accent-d (+ text colours), which the server writes in the
+ * <html style> attribute for the user's accent; the values below are the default (forest).
+ * Density: [data-density=compact] tightens spacing from 768px up only, so phones keep 44px targets.
+ */
 :root {
-	--bg: #f6f5f1;
-	--surface: #ffffff;
-	--surface-2: #efede7;
-	--text: #1d1c19;
-	--muted: #615e56;
-	--border: #d9d5cb;
-	--accent: #1f5f4a;
-	--accent-text: #ffffff;
+	color-scheme: light dark;
+
+	--accent-l: #1f5f4a;
+	--accent-d: #5fbf98;
+	--accent-text-l: #ffffff;
+	--accent-text-d: #0d1a14;
+
+	--bg: light-dark(#f6f5f1, #141513);
+	--surface: light-dark(#ffffff, #1d1f1c);
+	--surface-2: light-dark(#efede7, #262825);
+	--text: light-dark(#1d1c19, #ecebe6);
+	--muted: light-dark(#615e56, #a7a59d);
+	--border: light-dark(#d9d5cb, #383b36);
+	--accent: light-dark(var(--accent-l), var(--accent-d));
+	--accent-text: light-dark(var(--accent-text-l), var(--accent-text-d));
 	--focus: #f2a541;
-	--ok: #2e7d4f;
-	--due: #9a6700;
-	--due-bg: #fff4d6;
-	--overdue: #b42318;
-	--overdue-bg: #fde7e4;
-	--expired: #6b1d6b;
-	--expired-bg: #f6e6f6;
-	--incomplete: #8a4b00;
-	--incomplete-bg: #ffeccf;
-	--ok-bg: #e3f3e8;
+	--ok: light-dark(#2e7d4f, #7fd6a2);
+	--ok-bg: light-dark(#e3f3e8, #12301f);
+	--due: light-dark(#9a6700, #f2c14e);
+	--due-bg: light-dark(#fff4d6, #3a2f10);
+	--overdue: light-dark(#b42318, #ff8a7a);
+	--overdue-bg: light-dark(#fde7e4, #3d1712);
+	--expired: light-dark(#6b1d6b, #e7a3e7);
+	--expired-bg: light-dark(#f6e6f6, #351a35);
+	--incomplete: light-dark(#8a4b00, #ffb866);
+	--incomplete-bg: light-dark(#ffeccf, #3a2709);
+
+	/* charts (inline SVG): series colours, gridlines, axis text */
+	--chart-1: var(--accent);
+	--chart-2: light-dark(#2f6db3, #7fb2f0);
+	--chart-3: light-dark(#c25e12, #f0a35e);
+	--chart-4: light-dark(#7a4fa8, #bc9ce4);
+	--chart-5: light-dark(#a8326e, #ee8fbe);
+	--chart-6: light-dark(#5f6b2a, #c2cf7a);
+	--grid: light-dark(#e4e1d8, #2e312c);
+	--axis: var(--muted);
+
 	--radius: 10px;
 	--space: 1rem;
+	--gap: 0.75rem;
+	--card-pad: 0.9rem;
+	--row-pad-y: 0.7rem;
+	--row-pad-x: 0.9rem;
+	--control-h: 44px;
 	--max: 46rem;
+	--max-wide: 80rem;
 	--shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.08);
-	color-scheme: light dark;
 	font-family:
 		system-ui,
 		-apple-system,
@@ -33,27 +64,20 @@
 	line-height: 1.45;
 	-webkit-text-size-adjust: 100%;
 }
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--bg: #141513;
-		--surface: #1d1f1c;
-		--surface-2: #262825;
-		--text: #ecebe6;
-		--muted: #a7a59d;
-		--border: #383b36;
-		--accent: #5fbf98;
-		--accent-text: #0d1a14;
-		--due-bg: #3a2f10;
-		--due: #f2c14e;
-		--overdue-bg: #3d1712;
-		--overdue: #ff8a7a;
-		--expired-bg: #351a35;
-		--expired: #e7a3e7;
-		--incomplete-bg: #3a2709;
-		--incomplete: #ffb866;
-		--ok-bg: #12301f;
-		--ok: #7fd6a2;
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+@media (min-width: 768px) {
+	:root[data-density='compact'] {
+		--space: 0.75rem;
+		--gap: 0.5rem;
+		--card-pad: 0.6rem;
+		--row-pad-y: 0.4rem;
+		--row-pad-x: 0.7rem;
+		--control-h: 34px;
 	}
 }
 
@@ -101,6 +125,9 @@ h3 {
 	margin: 0 auto;
 	padding: var(--space) var(--space) 6rem;
 }
+.page.wide {
+	max-width: var(--max-wide);
+}
 .narrow {
 	max-width: 28rem;
 }
@@ -120,7 +147,7 @@ h3 {
 	justify-content: space-between;
 }
 .stack > * + * {
-	margin-top: 0.75rem;
+	margin-top: var(--gap);
 }
 .visually-hidden {
 	position: absolute;
@@ -194,11 +221,11 @@ h3 {
 	background: var(--surface);
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
-	padding: 0.9rem;
+	padding: var(--card-pad);
 	box-shadow: var(--shadow);
 }
 .card + .card {
-	margin-top: 0.75rem;
+	margin-top: var(--gap);
 }
 .list {
 	list-style: none;
@@ -209,7 +236,7 @@ h3 {
 	border-radius: var(--radius);
 }
 .list > li {
-	padding: 0.7rem 0.9rem;
+	padding: var(--row-pad-y) var(--row-pad-x);
 	border-top: 1px solid var(--border);
 }
 .list > li:first-child {
@@ -221,7 +248,7 @@ h3 {
 	gap: 0.5rem;
 	text-decoration: none;
 	color: inherit;
-	min-height: 44px;
+	min-height: var(--control-h);
 	align-items: center;
 }
 .empty {
@@ -231,8 +258,8 @@ h3 {
 }
 .tiles {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-	gap: 0.75rem;
+	grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+	gap: var(--gap);
 }
 .tile {
 	background: var(--surface);
@@ -316,7 +343,12 @@ textarea {
 	border-radius: 8px;
 	background: var(--surface);
 	color: var(--text);
-	min-height: 44px;
+	min-height: var(--control-h);
+}
+input[type='color'] {
+	padding: 0.2rem;
+	width: 4rem;
+	cursor: pointer;
 }
 input[type='checkbox'],
 input[type='radio'] {
@@ -355,7 +387,7 @@ button {
 	gap: 0.35rem;
 	font: inherit;
 	font-weight: 600;
-	min-height: 44px;
+	min-height: var(--control-h);
 	padding: 0.5rem 1rem;
 	border-radius: 8px;
 	border: 1px solid var(--border);
@@ -392,7 +424,8 @@ button:disabled,
 	padding: 0.5rem 0.75rem;
 	border-radius: 8px;
 }
-.notice {
+.notice,
+.ok:not(.badge) {
 	background: var(--ok-bg);
 	color: var(--ok);
 	padding: 0.5rem 0.75rem;
@@ -440,11 +473,6 @@ details > summary {
 	align-items: center;
 }
 
-.tiles {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-	gap: 0.75rem;
-}
 .chips {
 	display: flex;
 	flex-wrap: wrap;
