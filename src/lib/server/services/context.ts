@@ -81,6 +81,10 @@ export function assertOwner(a: Access): void {
 	if (a.tokenScope) throw forbidden('not available to API tokens');
 	if (a.role !== 'owner') throw forbidden('owner role required');
 }
+/** The calendar feed: only with a calendar token. */
+export function assertCalendar(a: Access): void {
+	if (a.tokenScope !== 'ical') throw forbidden('calendar token required');
+}
 export function assertRead(a: Access): void {
 	if (a.tokenScope === 'ical') throw forbidden('token only grants the calendar feed');
 }

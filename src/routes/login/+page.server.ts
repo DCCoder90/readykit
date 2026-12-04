@@ -2,18 +2,33 @@ import { APIError } from 'better-auth';
 import { field } from '#lib/server/web.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { getSettings, userCount } from '#lib/server/services/instance.ts';
+import { CLAIM_REJECTED } from '#lib/server/auth/oidc.ts';
 import type { Actions, PageServerLoad } from './$types';
+
+/** Better Auth's callback error codes, grouped for the person signing in. */
+function ssoErrorKind(code: string): 'denied' | 'no_account' | 'not_linked' | 'failed' {
+	if (code === CLAIM_REJECTED) return 'denied';
+	if (code === 'signup_disabled' || code.toLowerCase() === 'registration_closed')
+		return 'no_account';
+	if (code === 'account_not_linked' || code === 'unable_to_link_account') return 'not_linked';
+	return 'failed';
+}
 
 const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/');
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	if (locals.user) redirect(303, safeNext(url.searchParams.get('next')));
 	const db = locals.app.svc.db;
-	const users = await userCount(db);
-	if (users === 0) redirect(303, '/register');
 	const oidc = locals.app.config.oidc;
+	const users = await userCount(db);
+	// with SSO set up, the first account may come from the provider (and becomes admin)
+	if (users === 0 && !oidc) redirect(303, '/register');
+	const err = url.searchParams.get('error');
 	return {
-		registrationOpen: (await getSettings(db)).registration_open,
+		// the first account can always be created (it becomes the admin)
+		registrationOpen:
+			!oidc?.disableLocalLogin && (users === 0 || (await getSettings(db)).registration_open),
+		ssoError: err === null ? null : ssoErrorKind(err),
 		oidc: oidc ? { name: oidc.providerName, localDisabled: oidc.disableLocalLogin } : null,
 		next: safeNext(url.searchParams.get('next')),
 		restored: url.searchParams.get('restored') === '1'

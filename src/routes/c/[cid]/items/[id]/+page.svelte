@@ -31,6 +31,7 @@
 		{/each}
 		{#if data.parent}<a href="{base}/items/{data.parent.id}">{data.parent.name}</a>{/if}
 	</nav>
+	{#if data.scanned}<p class="notice" role="status">{m.scan_found({ code: data.scanned })}</p>{/if}
 	<div class="row spread">
 		<h1>{item.name}</h1>
 		{#if data.canWrite}<a class="btn" href="{base}/items/{item.id}/edit">{m.action_edit()}</a>{/if}
@@ -274,6 +275,38 @@
 		{#if data.canWrite}<p>
 				<a class="btn" href="{base}/items/new?kit={item.id}">{m.kit_add_content()}</a>
 			</p>{/if}
+	{/if}
+
+	<h2>{m.barcodes_title()}</h2>
+	{#if data.barcodes.length}
+		<ul class="list" data-testid="barcodes">
+			{#each data.barcodes as b (b.id)}
+				<li class="row spread">
+					<code>{b.code}</code>
+					{#if data.canWrite}
+						<form method="post" action="?/removeBarcode" use:enhance>
+							<input type="hidden" name="barcode_id" value={b.id} />
+							<button
+								type="submit"
+								class="danger"
+								aria-label={m.barcode_remove_label({ code: b.code })}
+							>
+								{m.action_remove()}
+							</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="empty">{m.barcodes_none()}</p>
+	{/if}
+	{#if data.canWrite}
+		<form method="post" action="?/addBarcode" use:enhance class="row">
+			<label class="visually-hidden" for="barcode-code">{m.barcode_code()}</label>
+			<input id="barcode-code" name="code" placeholder={m.barcode_code()} required />
+			<button type="submit">{m.barcode_add()}</button>
+		</form>
 	{/if}
 
 	<Attachments

@@ -6,6 +6,8 @@ import { svelteKitHandler, sveltekitCookies } from 'better-auth/svelte-kit';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { initApp } from '#lib/server/app.ts';
+import { backgroundAppUrl } from '#lib/server/config.ts';
+import { applyLogLevel } from '#lib/server/log.ts';
 import { startScheduler } from '#lib/server/scheduler.ts';
 import { bodyLimitFor, limitBody } from '#lib/server/body-limit.ts';
 
@@ -15,8 +17,13 @@ export const init: ServerInit = async () => {
 	// prerendering (the /offline shell) must not open a database or start timers
 	if (building) return;
 	const app = await appPromise();
+	applyLogLevel(app.config.logLevel);
 	if (app.config.schedulerEnabled && !building)
-		startScheduler(app.svc, { sweepTime: app.config.sweepTime });
+		startScheduler(app.svc, {
+			sweepTime: app.config.sweepTime,
+			// links in reminders; APP_URL should be set in production (the admin page warns)
+			appUrl: backgroundAppUrl(app.config)
+		});
 };
 
 const handleApp: Handle = async ({ event, resolve }) => {

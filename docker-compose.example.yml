@@ -14,6 +14,14 @@ services:
       # STORAGE_S3_BUCKET: readykit
       # STORAGE_S3_ACCESS_KEY_ID: ...
       # STORAGE_S3_SECRET_ACCESS_KEY: ...
+      # Optional single sign-on (redirect URI: <APP_URL>/api/auth/callback/oidc)
+      # OIDC_ISSUER: https://id.example.com/realms/home
+      # OIDC_CLIENT_ID: readykit
+      # OIDC_CLIENT_SECRET: ...
+      # OIDC_PROVIDER_NAME: Home SSO
+      # OIDC_REQUIRED_CLAIM: groups
+      # OIDC_REQUIRED_VALUE: readykit
+      # All variables: see README.md › Configuration
     volumes:
       - readykit-data:/data
     depends_on:

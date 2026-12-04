@@ -275,3 +275,65 @@ Self-review:
 - The staging token is 32 random hex characters, checked by regex before it is used in a path
   (`restore-staging.ts`).
 - Known limitation: the backup upload needs JavaScript (D-70).
+
+## Phase 8 — Integrations + OIDC (v0.2, v0.3) ✅
+
+Checklist (PLAN.md › Reminders & integrations, Barcodes, Auth, Settings; phase 8 = "reminders
+(iCal, webhook, ntfy, Apprise), barcode + Open Food Facts, QR labels, REST API + tokens, OIDC"):
+
+| Requirement                                                              | Where                                                                  | Tested by                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| REST API `/api/v1` with per-collection tokens, read / write scopes       | `routes/api/v1/**`, `server/api.ts`, `services/tokens.ts`              | `integration/tokens.test.ts` (12+), e2e `integrations.e2e.ts` › API tokens (read 403 on write, 201 with write, 400 JSON errors, 401 + Bearer challenge, session cookie refused, revocation)                                                                                                            |
+| Tokens hashed, shown once, never above the role, die with the membership | `tokens.ts:14`, `:141`, `:147`; `collections.ts` `removeMember`        | tokens test (viewer cannot create write; removed member's token 401; hash only in DB)                                                                                                                                                                                                                  |
+| OpenAPI document matches the routes                                      | `server/openapi.ts`                                                    | `unit/openapi.test.ts` walks `routes/api/v1` and compares paths, methods, params, `$ref`s                                                                                                                                                                                                              |
+| iCal feed                                                                | `notify/ical.ts`, `routes/ical/[file]`                                 | `integration/ical.test.ts`: parsed back with ical.js (events, dates, escaping, 75-octet folding); e2e calendar link, replace, turn off (old link 404)                                                                                                                                                  |
+| Webhook / ntfy / Apprise                                                 | `notify/senders.ts`, `services/notifiers.ts`, collection settings      | `integration/notify.test.ts` against local HTTP stubs: payloads, HMAC signature, ntfy topic/auth, Apprise tag, HTTP errors, unreachable, scheduled run once a day, error isolation, masking; e2e webhook test send + failure                                                                           |
+| Daily digest                                                             | `notify/digest.ts`, `runDueDigests`, `scheduler.ts`                    | notify test (sections, lead days, empty digests not sent, claim-once, no retry same day)                                                                                                                                                                                                               |
+| Barcodes on items; camera / photo scan; match opens the item             | `services/barcodes.ts`, `routes/c/[cid]/scan`, `BarcodeScanner.svelte` | `integration/barcodes.test.ts`; e2e `scan.e2e.ts` (typed code → item; unknown → create with code / attach; QR **photo decoded in the browser with the bundled WASM, no non-local requests**)                                                                                                           |
+| Open Food Facts lookup, per-instance setting                             | `services/openfoodfacts.ts`, scan page, admin toggle                   | barcodes test against a local stub (mapping, only the code sent, UA, failures → null, non-product codes never sent); e2e: **off by default → no lookup**; `sso.e2e.ts` turns it on → stub hit once, form pre-filled                                                                                    |
+| QR label sheet PDF                                                       | `server/labels.ts`, `routes/c/[cid]/labels(.pdf)`                      | `integration/labels.test.ts` (layout, pages, tree paths, **QR decodes to the label URL**, WinAnsi fallback); e2e PDF served, non-member 404                                                                                                                                                            |
+| OIDC (any provider): required claim, auto-register, disable local login  | `auth/oidc.ts`, `auth/auth.ts`, `routes/sso/start`, `routes/sso/link`  | `integration/oidc.test.ts` against **oauth2-mock-server** (discovery, JWKS, nonce, PKCE): new user + first admin, claim gate on every sign-in, auto-register vs closed registration, no implicit linking + explicit link, tampered callback, local endpoints 404; e2e `sso.e2e.ts` through the real UI |
+| Admin: OIDC status, storage status, Open Food Facts toggle               | `routes/admin`                                                         | e2e `sso.e2e.ts` (status card, redirect URI, toggle)                                                                                                                                                                                                                                                   |
+| README for public release                                                | `README.md`                                                            | every env var in `config.ts` is in the README (checked by hand); disclaimer, PWA install with the iOS note, backup/restore, webhook payload, API                                                                                                                                                       |
+
+Also in this phase:
+
+- `LOG_LEVEL` was parsed but never used; it is now applied (`server/log.ts`, `unit/log.test.ts`).
+- Version 0.3.0 (D-87).
+- Bugs found by the new tests and fixed: a sign-up allowance that never matched Better Auth's
+  `/callback/:id` path; SvelteKit refusing `redirect()` to the provider's origin; a stray control
+  character in a regex written through a heredoc.
+
+/code-review (medium) on the phase 7–8 working tree: 10 findings. Fixed: first-admin bootstrap with
+SSO (D-88), `APP_URL` required with OIDC (D-88), API restock clearing the flag when omitted (D-89),
+digest links with no `APP_URL` (warning + consistent test link, D-75), one notifier's unexpected
+error stopping the others (D-75), camera stream left on after leaving the page, barcode codes on
+trashed items (D-78), credentials in notifier URLs (D-74), numeric keypad for alphanumeric codes.
+Not changed: "tokens survive member removal" — `removeMember` already revokes them (covered by the
+tokens test), and readykit has no collection deletion. Gate rerun after the fixes.
+
+Deviations: the label sheet is under **More › QR labels** rather than Settings (D-79); the iCal
+feed is per person per collection (D-73). Decisions D-71…D-89.
+
+Test counts (phase 8): unit 56 · int-sqlite 185 · int-postgres 185 · e2e 34 × 2 DBs (incl. setup).
+
+Gate: check 0/0; lint clean; vitest both DBs green; build; Playwright both DBs green.
+
+Coverage (lines): services 96.4% (SQLite run), 96.5% (Postgres run); notify 99.1% both.
+
+Self-review:
+
+- `api.ts:11`: only `Authorization: Bearer`; cookies are never read on `/api/v1`, so no CSRF surface.
+- `tokens.ts:141`: tokens are shape-checked before hashing and lookup; `:147` recomputes access
+  from the current membership on every request.
+- `oidc.ts:64-68`: ID-token verification is required and PKCE is on; `auth.ts:70`
+  `validateUserInfo` gates create, link and every sign-in; `auth.ts:45` removes the password
+  endpoints when local login is off.
+- `senders.ts:45-46`: no redirects, 10 s timeout; webhook bodies are HMAC-signed (`senders.ts:5`).
+- `notifiers.ts:277`: the conditional claim makes the daily digest single-send across replicas.
+- `openfoodfacts.ts:57`: only 8–14 digit product codes leave the server, and only when the admin
+  setting is on (`scan/+page.server.ts:26`).
+- `BarcodeScanner.svelte:34`: the WASM is a bundled asset, never the library's CDN default.
+- `routes/ical/[file]/+server.ts:10,17`: every token problem is the same 404.
+- Known gaps: the live-camera path is not covered by e2e (headless Chromium has no camera; the
+  photo path uses the same decoder); barcode uniqueness is not enforced by a unique index (D-78).

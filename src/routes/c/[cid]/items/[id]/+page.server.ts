@@ -10,6 +10,7 @@ import { listUsage } from '#lib/server/services/usage.ts';
 import { itemAmount, toSystem } from '#lib/server/services/units.ts';
 import { act, collectionAccess, formObject, guard } from '#lib/server/web.ts';
 import { attachmentActions } from '#lib/server/actions.ts';
+import { addBarcode, listBarcodes, removeBarcode } from '#lib/server/services/barcodes.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -38,6 +39,8 @@ export const load: PageServerLoad = async (event) => {
 		points: await listPoints(svc, access, id),
 		kit: item.is_kit ? await kitStatus(svc, access, id) : null,
 		usage: await listUsage(svc, access, id, 10),
+		barcodes: await listBarcodes(svc, access, id),
+		scanned: event.url.searchParams.get('scanned'),
 		used: event.url.searchParams.has('used'),
 		today: todayIn(access.timezone, svc.now())
 	};
@@ -77,6 +80,23 @@ export const actions: Actions = {
 		const r = await act(
 			() => updateBatch(event.locals.app.svc, access, String(values.batch_id), values),
 			values
+		);
+		return r.ok ? { ok: true } : r.failure;
+	},
+	addBarcode: async (event) => {
+		const access = await collectionAccess(event);
+		const values = await v(event);
+		const r = await act(
+			() => addBarcode(event.locals.app.svc, access, event.params.id, values),
+			values
+		);
+		return r.ok ? { ok: true } : r.failure;
+	},
+	removeBarcode: async (event) => {
+		const access = await collectionAccess(event);
+		const values = await v(event);
+		const r = await act(() =>
+			removeBarcode(event.locals.app.svc, access, String(values.barcode_id))
 		);
 		return r.ok ? { ok: true } : r.failure;
 	},

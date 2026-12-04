@@ -1,7 +1,7 @@
 /**
  * Authentication via Better Auth.
  * - Local email + password accounts (default). Passwords are hashed by Better Auth (scrypt).
- * - Optional generic OIDC provider (phase 8).
+ * - Optional OpenID Connect provider (oidc.ts).
  * Better Auth's models are mapped onto our snake_case tables and run in portable storage mode
  * (dates as ISO text, booleans as 0/1) on both engines — see DECISIONS D-08/D-09.
  */
@@ -10,6 +10,7 @@ import type { Kysely } from 'kysely';
 import type { DB } from '../db/schema.ts';
 import { newId } from '../ids.ts';
 import { getSettings, userCount } from '../services/instance.ts';
+import { LOCAL_AUTH_PATHS, oidcPlugin, oidcValidator, type OidcConfig } from './oidc.ts';
 
 export interface AuthOptions {
 	db: Kysely<DB>;
@@ -18,6 +19,8 @@ export interface AuthOptions {
 	plugins?: BetterAuthPlugin[];
 	/** Paths (Better Auth endpoint paths) allowed to create users while registration is closed. */
 	alwaysAllowSignUpPaths?: string[];
+	/** Optional OpenID Connect provider. */
+	oidc?: OidcConfig;
 	/** Disable rate limiting (tests). */
 	rateLimit?: boolean;
 }
@@ -26,11 +29,20 @@ const stamps = { createdAt: 'created_at', updatedAt: 'updated_at' } as const;
 
 export function createAuth(opts: AuthOptions) {
 	const secure = opts.baseURL.startsWith('https://');
+	const oidc = opts.oidc;
+	// with auto-registration the provider (and the required claim) decides who gets an account,
+	// even while local registration is closed (D-82)
+	const signUpPaths = [
+		...(opts.alwaysAllowSignUpPaths ?? []),
+		// the hook sees the route pattern (/callback/:id); OIDC is the only OAuth provider
+		...(oidc?.autoRegister ? ['/callback/'] : [])
+	];
 	return betterAuth({
 		appName: 'readykit',
 		baseURL: opts.baseURL,
 		secret: opts.secret,
 		telemetry: { enabled: false },
+		disabledPaths: oidc?.disableLocalLogin ? LOCAL_AUTH_PATHS : [],
 		database: { db: opts.db, type: 'sqlite' },
 		advanced: {
 			cookiePrefix: 'readykit',
@@ -47,14 +59,15 @@ export function createAuth(opts: AuthOptions) {
 			}
 		},
 		emailAndPassword: {
-			enabled: true,
+			enabled: !oidc?.disableLocalLogin,
 			minPasswordLength: 8,
 			maxPasswordLength: 128,
 			autoSignIn: true
 		},
 		user: {
 			modelName: 'users',
-			fields: { emailVerified: 'email_verified', ...stamps }
+			fields: { emailVerified: 'email_verified', ...stamps },
+			validateUserInfo: oidcValidator(oidc)
 		},
 		session: {
 			modelName: 'sessions',
@@ -95,8 +108,7 @@ export function createAuth(opts: AuthOptions) {
 							const settings = await getSettings(opts.db);
 							const path = ctx?.path ?? '';
 							const allowed =
-								settings.registration_open ||
-								(opts.alwaysAllowSignUpPaths ?? []).some((p) => path.startsWith(p));
+								settings.registration_open || signUpPaths.some((p) => path.startsWith(p));
 							if (!allowed)
 								throw new APIError('FORBIDDEN', {
 									message: 'registration_closed',
@@ -118,7 +130,7 @@ export function createAuth(opts: AuthOptions) {
 				}
 			}
 		},
-		plugins: opts.plugins ?? []
+		plugins: [...(oidc ? [oidcPlugin(oidc)] : []), ...(opts.plugins ?? [])]
 	});
 }
 

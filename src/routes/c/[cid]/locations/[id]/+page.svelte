@@ -31,7 +31,12 @@
 	</div>
 	{#if photo}<img class="hero" src="{base}/files/{photo}" alt={data.location.name} />{/if}
 	{#if data.location.description}<p>{data.location.description}</p>{/if}
-	<p class="small muted">{m.location_label({ slug: data.location.label_slug })}</p>
+	<p class="small muted">
+		{m.location_label({ slug: data.location.label_slug })} ·
+		<a href="{base}/labels.pdf?location={data.location.id}" target="_blank">
+			{m.location_print_label()}
+		</a>
+	</p>
 	<FormError error={form?.error} />
 
 	{#if data.totals.length}

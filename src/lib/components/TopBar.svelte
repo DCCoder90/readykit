@@ -20,6 +20,7 @@
 		{#each collections as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
 	</select>
 	<span class="spacer"></span>
+	<a class="btn" href="/c/{collectionId}/scan">{m.nav_scan()}</a>
 	<a class="btn" href="/c/{collectionId}/items" aria-label={m.nav_search()}>{m.nav_search()}</a>
 </header>
 

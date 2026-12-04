@@ -11,6 +11,7 @@ async function allowed(locals: App.Locals) {
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.user) redirect(303, '/');
+	if (locals.app.config.oidc?.disableLocalLogin) redirect(303, '/login');
 	const a = await allowed(locals);
 	return { first: a.first, open: a.open };
 };
@@ -21,7 +22,7 @@ export const actions: Actions = {
 		const name = field(fd, 'name').trim();
 		const email = field(fd, 'email').trim();
 		const password = field(fd, 'password');
-		if (!(await allowed(locals)).open)
+		if (locals.app.config.oidc?.disableLocalLogin || !(await allowed(locals)).open)
 			return fail(403, { error: 'registration_closed', name, email });
 		if (!name || !email || password.length < 8)
 			return fail(400, { error: 'validation', name, email });

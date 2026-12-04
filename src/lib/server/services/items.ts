@@ -619,3 +619,41 @@ export async function getItemDetail(svc: Svc, access: Access, id: string): Promi
 		parent
 	};
 }
+
+const restockInput = z.object({
+	// required and strictly boolean: a missing or misspelt flag must not silently clear it
+	restock_flag: z.boolean(),
+	restock_reason: optText(500)
+});
+
+/** Flag (or clear) "needs restocking" with a reason (API: flag restock). */
+export async function setRestock(
+	svc: Svc,
+	access: Access,
+	id: string,
+	raw: unknown
+): Promise<Item> {
+	assertWrite(access);
+	const data = parse(restockInput, raw);
+	return tx(svc, async (s) => {
+		const before = await getItem(s, access, id);
+		const after: Item = {
+			...before,
+			restock_flag: data.restock_flag ? 1 : 0,
+			restock_reason: data.restock_flag ? (data.restock_reason ?? null) : null,
+			updated_at: nowIso(s)
+		};
+		await s.db
+			.updateTable('items')
+			.set({
+				restock_flag: after.restock_flag,
+				restock_reason: after.restock_reason,
+				updated_at: after.updated_at
+			})
+			.where('id', '=', id)
+			.execute();
+		await recordHistory(s, access, 'item', id, 'update', before, after);
+		await afterStockChange(s, access, id);
+		return after;
+	});
+}

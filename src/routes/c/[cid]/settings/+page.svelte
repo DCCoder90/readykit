@@ -2,9 +2,23 @@
 	import { enhance } from '$app/forms';
 	import { m } from '#lib/paraglide/messages.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import { fmtDateTime } from '#lib/format.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let notifierType = $state<'ntfy' | 'webhook' | 'apprise'>('ntfy');
+	const notifierTypeLabel = (t: string) =>
+		t === 'webhook'
+			? m.notifier_type_webhook()
+			: t === 'apprise'
+				? m.notifier_type_apprise()
+				: m.notifier_type_ntfy();
+	const urlHint = (t: string) =>
+		t === 'webhook'
+			? m.notifier_url_hint_webhook()
+			: t === 'apprise'
+				? m.notifier_url_hint_apprise()
+				: m.notifier_url_hint_ntfy();
 	const roleLabel = (r: string) =>
 		r === 'owner' ? m.role_owner() : r === 'editor' ? m.role_editor() : m.role_viewer();
 </script>
@@ -45,8 +59,127 @@
 				defaultValue={String(data.collection.digest_days)}
 			/>
 		</div>
+		<div class="field">
+			<label for="digest_time">
+				{m.field_digest_time()} <span class="hint">{m.field_digest_time_hint()}</span>
+			</label>
+			<input
+				id="digest_time"
+				name="digest_time"
+				type="time"
+				required
+				defaultValue={data.collection.digest_time}
+			/>
+		</div>
 		<button class="primary" type="submit">{m.action_save()}</button>
 	</form>
+
+	<h2>{m.notifiers_title()}</h2>
+	<p class="small muted">{m.notifiers_intro()}</p>
+	{#if form && 'tested' in form && form.tested}
+		{#if form.tested.sent}<p class="ok" role="status">{m.notifier_test_sent()}</p>
+		{:else}<p class="error" role="alert">
+				{m.notifier_test_failed({ error: form.tested.error ?? '' })}
+			</p>{/if}
+	{/if}
+	{#if data.appUrlMissing}<p class="warn" role="note">{m.app_url_missing()}</p>{/if}
+	<ul class="list" data-testid="notifiers">
+		{#each data.notifiers as n (n.id)}
+			<li class="stack">
+				<div>
+					<strong>{n.name}</strong>
+					<span class="small muted">{notifierTypeLabel(n.type)} · {n.url}</span>
+					{#if !n.enabled}<span class="badge">{m.notifier_disabled()}</span>{/if}
+				</div>
+				<div class="small muted">
+					{m.notifier_lead_days({ days: n.lead_days })}
+					{#if n.last_sent_at}
+						· {m.notifier_last_sent({ when: fmtDateTime(n.last_sent_at) })}{/if}
+				</div>
+				{#if n.last_error}<p class="error small">
+						{m.notifier_last_error({ error: n.last_error })}
+					</p>{/if}
+				<div class="row">
+					<form method="post" action="?/testNotifier" use:enhance>
+						<input type="hidden" name="id" value={n.id} />
+						<button type="submit">{m.notifier_test()}</button>
+					</form>
+					<form method="post" action="?/toggleNotifier" use:enhance>
+						<input type="hidden" name="id" value={n.id} />
+						<input type="hidden" name="enabled" value={n.enabled ? '0' : '1'} />
+						<button type="submit">{n.enabled ? m.notifier_disable() : m.notifier_enable()}</button>
+					</form>
+					<form method="post" action="?/deleteNotifier" use:enhance>
+						<input type="hidden" name="id" value={n.id} />
+						<button
+							type="submit"
+							class="danger"
+							aria-label={m.notifier_delete_label({ name: n.name })}
+						>
+							{m.action_delete()}
+						</button>
+					</form>
+				</div>
+			</li>
+		{:else}
+			<li class="muted">{m.notifiers_none()}</li>
+		{/each}
+	</ul>
+	<details class="card" open={data.notifiers.length === 0}>
+		<summary>{m.notifier_add()}</summary>
+		<form method="post" action="?/addNotifier" use:enhance class="stack">
+			<div class="field">
+				<label for="n-type">{m.notifier_type()}</label>
+				<select id="n-type" name="type" bind:value={notifierType}>
+					<option value="ntfy">{m.notifier_type_ntfy()}</option>
+					<option value="webhook">{m.notifier_type_webhook()}</option>
+					<option value="apprise">{m.notifier_type_apprise()}</option>
+				</select>
+			</div>
+			<div class="field">
+				<label for="n-name">{m.field_name()}</label>
+				<input id="n-name" name="name" required />
+			</div>
+			<div class="field">
+				<label for="n-url">
+					{m.notifier_url()} <span class="hint">{urlHint(notifierType)}</span>
+				</label>
+				<input id="n-url" name="url" type="url" required inputmode="url" />
+			</div>
+			{#if notifierType === 'webhook'}
+				<div class="field">
+					<label for="n-secret">
+						{m.notifier_secret()} <span class="hint">{m.notifier_secret_hint()}</span>
+					</label>
+					<input id="n-secret" name="secret" autocomplete="off" />
+				</div>
+			{:else if notifierType === 'ntfy'}
+				<div class="field">
+					<label for="n-token">{m.notifier_token()} <span class="hint">{m.optional()}</span></label>
+					<input id="n-token" name="token" autocomplete="off" />
+				</div>
+			{:else}
+				<div class="field">
+					<label for="n-tag">{m.notifier_tag()} <span class="hint">{m.optional()}</span></label>
+					<input id="n-tag" name="tag" />
+				</div>
+			{/if}
+			<div class="field">
+				<label for="n-lead">
+					{m.notifier_lead()} <span class="hint">{m.notifier_lead_hint()}</span>
+				</label>
+				<input
+					id="n-lead"
+					name="lead_days"
+					inputmode="numeric"
+					defaultValue={String(data.collection.digest_days)}
+					required
+				/>
+			</div>
+			<input type="hidden" name="enabled" value="1" />
+			<button class="primary" type="submit">{m.notifier_add()}</button>
+		</form>
+	</details>
 
 	<h2>{m.members_title()}</h2>
 	<ul class="list" data-testid="members">

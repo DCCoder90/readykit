@@ -58,7 +58,8 @@ export async function createAppContext(
 		db: database.db,
 		secret: resolveAuthSecret(config),
 		baseURL: config.appUrl ?? `http://localhost:${process.env.PORT ?? 3000}`,
-		plugins: opts.authPlugins
+		plugins: opts.authPlugins,
+		oidc: config.oidc
 	});
 	return {
 		config,

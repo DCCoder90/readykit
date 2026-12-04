@@ -30,6 +30,7 @@ const schema = z.object({
 	STORAGE_S3_PREFIX: z.string().default(''),
 	UPLOAD_MAX_MB: z.coerce.number().positive().default(25),
 	RESTORE_MAX_MB: z.coerce.number().positive().default(4096),
+	OPEN_FOOD_FACTS_URL: z.string().url().default('https://world.openfoodfacts.org'),
 	OIDC_ISSUER: z.string().optional(),
 	OIDC_CLIENT_ID: z.string().optional(),
 	OIDC_CLIENT_SECRET: z.string().optional(),
@@ -67,6 +68,8 @@ export type Config = {
 	uploadMaxBytes: number;
 	/** largest backup file accepted for restore */
 	restoreMaxBytes: number;
+	/** base URL for the optional product lookup (only used when the admin turns it on) */
+	openFoodFactsUrl: string;
 	oidc:
 		| {
 				issuer: string;
@@ -127,6 +130,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 				'OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must all be set to enable OIDC'
 			);
 		}
+		if (!e.APP_URL) {
+			// the redirect URI registered at the provider must match the one readykit sends
+			throw new ConfigError('APP_URL must be set when OIDC is enabled');
+		}
+		if (e.OIDC_DISABLE_LOCAL_LOGIN && e.OIDC_AUTO_REGISTER === false) {
+			// nobody could ever create an account (not even the first admin)
+			throw new ConfigError(
+				'OIDC_DISABLE_LOCAL_LOGIN=true needs OIDC_AUTO_REGISTER (it would leave no way to create accounts)'
+			);
+		}
 		if (Boolean(e.OIDC_REQUIRED_CLAIM) !== Boolean(e.OIDC_REQUIRED_VALUE)) {
 			throw new ConfigError('OIDC_REQUIRED_CLAIM and OIDC_REQUIRED_VALUE must be set together');
 		}
@@ -151,9 +164,18 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 		storage,
 		uploadMaxBytes: Math.round(e.UPLOAD_MAX_MB * 1024 * 1024),
 		restoreMaxBytes: Math.round(e.RESTORE_MAX_MB * 1024 * 1024),
+		openFoodFactsUrl: e.OPEN_FOOD_FACTS_URL,
 		oidc,
 		schedulerEnabled: e.SCHEDULER_ENABLED ?? true,
 		sweepTime: e.SWEEP_TIME,
 		logLevel: e.LOG_LEVEL
 	};
+}
+
+/**
+ * Base URL for links made without a request (reminder digests): APP_URL, else localhost. Requests
+ * are not used to guess it, because the Host header is client-controlled.
+ */
+export function backgroundAppUrl(config: Pick<Config, 'appUrl'>): string {
+	return config.appUrl ?? `http://localhost:${process.env.PORT ?? 3000}`;
 }

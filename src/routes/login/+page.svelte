@@ -14,6 +14,17 @@
 	<p class="muted">{m.app_tagline()}</p>
 	{#if data.restored}<p class="notice" role="status">{m.login_restored()}</p>{/if}
 	<FormError error={form?.error} />
+	{#if data.ssoError}
+		<p class="error" role="alert">
+			{data.ssoError === 'denied'
+				? m.login_sso_denied()
+				: data.ssoError === 'no_account'
+					? m.login_sso_no_account()
+					: data.ssoError === 'not_linked'
+						? m.login_sso_not_linked()
+						: m.login_sso_failed()}
+		</p>
+	{/if}
 	{#if !data.oidc?.localDisabled}
 		<form method="post" onsubmit={() => (busy = true)}>
 			<div class="field">
@@ -41,7 +52,7 @@
 		</form>
 	{/if}
 	{#if data.oidc}
-		<form method="get" action="/sso/start" class="actions">
+		<form method="get" action="/sso/start" class="actions" data-sveltekit-reload>
 			<input type="hidden" name="next" value={data.next} />
 			<button type="submit">{m.login_with_sso({ provider: data.oidc.name })}</button>
 		</form>

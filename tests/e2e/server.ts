@@ -1,4 +1,4 @@
-/** A private app server for e2e tests that kill or wipe their server (offline, restore). */
+/** A private app server for e2e tests that kill or wipe their server, or need their own env. */
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,7 +8,11 @@ import pg from 'pg';
 import type { DbKind } from './fixtures';
 
 /** Starts `node server.js` on a fresh database (SQLite file or a new Postgres database). */
-export async function startServer(db: DbKind, port: number): Promise<ChildProcess> {
+export async function startServer(
+	db: DbKind,
+	port: number,
+	extraEnv: Record<string, string> = {}
+): Promise<ChildProcess> {
 	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rk-offline-'));
 	const env: Record<string, string | undefined> = {
 		...process.env,
@@ -17,7 +21,8 @@ export async function startServer(db: DbKind, port: number): Promise<ChildProces
 		APP_URL: `http://localhost:${port}`,
 		DATA_DIR: dataDir,
 		AUTH_SECRET: randomBytes(32).toString('base64url'),
-		SCHEDULER_ENABLED: 'false'
+		SCHEDULER_ENABLED: 'false',
+		...extraEnv
 	};
 	if (db === 'postgres') {
 		// another test run's teardown may have stopped the throwaway services; make sure they are up

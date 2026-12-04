@@ -16,6 +16,7 @@
 		<li><a class="rowlink" href="{base}/groups">{m.groups_title()}</a></li>
 		<li><a class="rowlink" href="{base}/templates">{m.templates_title()}</a></li>
 		<li><a class="rowlink" href="{base}/taxonomy">{m.taxonomy_title()}</a></li>
+		<li><a class="rowlink" href="{base}/labels">{m.labels_title()}</a></li>
 		<li><a class="rowlink" href="{base}/history">{m.history_title()}</a></li>
 		<li><a class="rowlink" href="{base}/trash">{m.trash_title()}</a></li>
 		{#if data.role === 'owner'}<li>

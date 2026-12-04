@@ -4,6 +4,7 @@
  */
 import type { Svc } from './services/context.ts';
 import { sweepDue } from './services/inspections.ts';
+import { runDueDigests } from './services/notifiers.ts';
 
 /** Offset (ms) of a time zone from UTC at an instant. */
 function tzOffset(timeZone: string, at: number): number {
@@ -111,7 +112,17 @@ export function daily(
 	};
 }
 
-export function startScheduler(svc: Svc, opts: { sweepTime: string }): Scheduler {
+/** Runs `fn` every `ms` (and never twice at once). */
+export function every(ms: number, fn: () => Promise<void>): Scheduler {
+	const job = exclusive(fn);
+	const timer = setInterval(() => {
+		void job().catch((e: unknown) => console.error('[readykit] scheduled job failed', e));
+	}, ms);
+	timer.unref?.();
+	return { stop: () => clearInterval(timer) };
+}
+
+export function startScheduler(svc: Svc, opts: { sweepTime: string; appUrl: string }): Scheduler {
 	const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 	const sweep = exclusive(async () => {
 		const r = await sweepDue(svc);
@@ -119,5 +130,19 @@ export function startScheduler(svc: Svc, opts: { sweepTime: string }): Scheduler
 	});
 	// once at start-up (catches anything missed while stopped), then nightly; never two at once
 	void sweep().catch((e: unknown) => console.error('[readykit] start-up sweep failed', e));
-	return daily(opts.sweepTime, tz, sweep);
+	const nightly = daily(opts.sweepTime, tz, sweep);
+	// reminder digests: each collection at its own digest time, checked every minute
+	const digests = every(60_000, async () => {
+		const r = await runDueDigests(svc, opts.appUrl);
+		if (r.collections)
+			console.log(
+				`[readykit] digests: ${r.collections} collections, ${r.sent} sent, ${r.failed} failed`
+			);
+	});
+	return {
+		stop() {
+			nightly.stop();
+			digests.stop();
+		}
+	};
 }

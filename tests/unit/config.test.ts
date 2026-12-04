@@ -27,11 +27,19 @@ describe('loadConfig', () => {
 
 	it('requires the full OIDC triple', () => {
 		expect(() => loadConfig({ OIDC_ISSUER: 'https://idp' })).toThrow(ConfigError);
-		const c = loadConfig({
-			OIDC_ISSUER: 'https://idp/',
-			OIDC_CLIENT_ID: 'a',
-			OIDC_CLIENT_SECRET: 'b'
-		});
+		const full = { OIDC_ISSUER: 'https://idp/', OIDC_CLIENT_ID: 'a', OIDC_CLIENT_SECRET: 'b' };
+		// the redirect URI sent to the provider is built from APP_URL, so it is required
+		expect(() => loadConfig(full)).toThrow(/APP_URL must be set/);
+		// passwords off and no auto-registration would leave no way to create any account
+		expect(() =>
+			loadConfig({
+				...full,
+				APP_URL: 'https://ready.example.test',
+				OIDC_DISABLE_LOCAL_LOGIN: 'true',
+				OIDC_AUTO_REGISTER: 'false'
+			})
+		).toThrow(/OIDC_DISABLE_LOCAL_LOGIN/);
+		const c = loadConfig({ ...full, APP_URL: 'https://ready.example.test' });
 		expect(c.oidc).toMatchObject({
 			issuer: 'https://idp',
 			scopes: ['openid', 'profile', 'email'],

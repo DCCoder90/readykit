@@ -60,7 +60,12 @@ export interface Dashboard {
 
 const KIT_ORDER: Record<KitState, number> = { expired: 0, incomplete: 1, due: 2, ok: 3 };
 
-export async function dashboard(svc: Svc, access: Access): Promise<Dashboard> {
+/** `soonDays` overrides the collection's "due soon" window (a notifier's lead days). */
+export async function dashboard(
+	svc: Svc,
+	access: Access,
+	opts: { soonDays?: number } = {}
+): Promise<Dashboard> {
 	assertRead(access);
 	const c = access.collectionId;
 	const today = todayIn(access.timezone, svc.now());
@@ -69,7 +74,7 @@ export async function dashboard(svc: Svc, access: Access): Promise<Dashboard> {
 		.select('digest_days')
 		.where('id', '=', c)
 		.executeTakeFirstOrThrow();
-	const soonDays = coll.digest_days;
+	const soonDays = opts.soonDays ?? coll.digest_days;
 	const horizon = addDays(today, soonDays);
 
 	const points = await svc.db

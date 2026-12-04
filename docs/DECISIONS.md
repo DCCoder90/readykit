@@ -260,3 +260,113 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
 - **D-70 · Backup upload needs JavaScript.** The file is sent as the raw request body
   (`POST /admin/restore/upload`), so the server can stream it to disk instead of buffering a
   multipart form of up to `RESTORE_MAX_MB` in memory. The page says so in a `<noscript>`.
+
+## Phase 8 — Integrations (v0.2) and OIDC (v0.3)
+
+- **D-71 · Tokens are hashed and shown once.** API tokens and calendar links are `rk_` + 43
+  url-safe random characters (256 bits). Only a SHA-256 hash is stored, so a database leak does
+  not leak working tokens, and the plain token is shown exactly once. A token belongs to one person
+  and one collection, and its access is always the lower of its scope and the person's current
+  role: a viewer cannot create a write token, and a token stops working when its owner leaves the
+  collection. `last_used_at` is updated at most once a minute.
+- **D-72 · The API takes Bearer tokens only.** `/api/v1` ignores session cookies, so it needs no
+  CSRF protection and a token's scope always applies. 401 responses carry
+  `WWW-Authenticate: Bearer`. `/api/v1/openapi.json` is public (it describes the API, not data).
+  The OpenAPI document is written by hand and a unit test walks the route files to keep it and the
+  routes in step.
+- **D-73 · Calendar feed per person per collection.** The plan says "iCal feed per collection";
+  readykit makes it a private link for each member of a collection (a token with scope `ical`),
+  so a link can be replaced or turned off without affecting anyone else, and it stops working
+  when its owner leaves. Any problem with the link (unknown, revoked, wrong scope, owner gone)
+  returns a plain 404, so links cannot be probed. Events are all-day: inspection due dates and
+  batch expiry dates of live, non-retired items.
+- **D-74 · Notifier secrets are stored but never shown.** The webhook signing secret and the ntfy
+  token are needed to send, so they are kept in `notifiers.config`. The UI only shows whether one
+  is set, and the change history stores `•••` in their place. Notifiers are deleted for real (no
+  trash): they hold no inventory data and their secret should go. URLs are shown and recorded with
+  their credentials masked: `user:pass@`, the Apprise key (`/notify/<key>`), the ntfy topic (on a
+  public server the topic name is the password) and any query string.
+- **D-75 · One digest a day, claimed, not retried.** Every minute the scheduler looks for
+  collections whose digest time (collection time zone) has passed and whose `last_digest_on` is not
+  today. It claims each one with a conditional update before sending, so two replicas never both
+  send. A failed send is shown on the notifier (`last_error`) and not retried until the next day,
+  so a broken receiver is not hammered and nobody gets the same digest twice. Empty digests are not
+  sent. Each notifier's `lead_days` is its look-ahead window; the collection's due-soon window is
+  only the default for new notifiers. Outgoing requests time out after 10 s and do not follow
+  redirects. An unexpected error in one notifier (an unreadable stored config,
+  a database error) is recorded on that notifier and does not stop the others. _Send test_ uses
+  the same base URL as the real digest (`APP_URL`, else `http://localhost:PORT`; never the request's
+  Host header, which a client controls), and the admin page and the notifier settings warn when
+  `APP_URL` is not set.
+- **D-76 · Profile form action renamed.** The user settings page now has several forms (profile,
+  calendar, tokens), so its profile action moved from `default` to `?/profile`.
+- **D-77 · Open Food Facts is opt-in and minimal.** The lookup is an instance setting, off by
+  default (the plan's "per-instance setting"), because it sends codes to a third party. Only codes
+  of 8–14 digits are sent, only when no item in the collection has them, and the request carries
+  `User-Agent: readykit/<version>` and nothing else about the instance. The result only pre-fills
+  the new-item form (name; brand into notes; size and unit when the printed quantity has a known
+  unit, using the first amount with a unit, i.e. one unit of a multipack). A failed or slow
+  lookup (5 s) just leaves the form empty. `OPEN_FOOD_FACTS_URL` allows a mirror and the test stub.
+- **D-78 · Barcodes: one live item per code per collection; scanning in the browser.** A code may
+  be on only one item in a collection (adding it again names the item that has it), so a scan has
+  one answer. Codes are 1–200 printable ASCII characters without spaces. A scan of a readykit
+  location label (`…/l/<slug>`) opens the location. The camera scanner uses the native
+  `BarcodeDetector` when available, otherwise the `barcode-detector` ponyfill whose zxing WASM file
+  is bundled and served by readykit (the library's default is a CDN; that would break offline
+  networks and leak usage). Reading a code from a photo is offered too: it needs no camera
+  permission and works on plain HTTP. Creating an item from a scan saves the item and its barcode
+  in one transaction. Trashed items keep their codes: a code
+  on a trashed item cannot be given to another item (the message says it is in the trash), so
+  restoring never creates a double. The rule is checked inside the write transaction, not by a
+  unique index, so two simultaneous adds on PostgreSQL could still both succeed; the scan page then
+  lists both items. Removing a barcode deletes it (the change history keeps it).
+- **D-79 · QR label sheet.** Letter or A4, 2 × 5 labels with dashed cut lines; each label has the
+  QR code (error correction M) for `APP_URL/l/<label_slug>`, the location name and its path. Labels
+  use the standard PDF fonts (no font files shipped), which only cover WinAnsi (Latin) characters;
+  anything else is printed as `?`. The plan put the sheet under Settings; it is under **More › QR
+  labels** (next to the other collection tools) and every location page links to its own label.
+- **D-80 · OIDC through Better Auth's generic OAuth plugin**, provider id `oidc`, redirect URI
+  `APP_URL/api/auth/callback/oidc`. Endpoints come from discovery, ID tokens must verify against
+  the provider's JWKS (`requireIdTokenVerification`), with nonce binding and PKCE always on. The
+  display name comes from `name`, then `preferred_username`, then the part of the email before
+  `@`.
+- **D-81 · Required claim is checked at every sign-in.** `OIDC_REQUIRED_CLAIM`/`VALUE` are
+  enforced in Better Auth's `validateUserInfo`, which runs on account creation, linking and every
+  later sign-in, so removing someone from the group at the provider locks them out of readykit
+  too (at their next sign-in; existing sessions run out normally). The claim is looked up by its
+  exact name (no dotted paths: namespaced claims such as `https://example.com/groups` contain
+  dots). A list matches if it contains the value; a string if equal or if it is a space/comma
+  separated list containing it; numbers and booleans by their text. The claims are those Better
+  Auth uses as the profile: the ID token's, or the userinfo response's when the ID token has no
+  email.
+- **D-82 · Auto-registration bypasses closed local registration.** With `OIDC_AUTO_REGISTER`
+  (default on), the provider (plus the required claim) decides who may get an account, so OIDC
+  sign-ups are allowed even when local registration is closed. With it off, the provider cannot
+  create accounts at all. The first account on a new instance becomes the instance admin either
+  way, so with SSO configured the login page no longer forces the first visitor to `/register`.
+- **D-83 · No implicit account linking by email.** Better Auth links a provider identity to an
+  existing account with the same email only if the local email is verified, and readykit never
+  verifies emails. That default is kept: otherwise someone could register a local account with
+  another person's address and later receive that person's SSO identity. Instead, a signed-in
+  person connects their account explicitly (Settings › Single sign-on › Connect, `/sso/link`).
+  The login page explains the `account_not_linked` case.
+- **D-84 · Disabling local login.** `OIDC_DISABLE_LOCAL_LOGIN` turns off Better Auth's email and
+  password feature and its endpoints (sign-in, sign-up, password change and reset return 404),
+  hides the password form, and sends `/register` to `/login`.
+- **D-85 · Admin status.** The admin page shows the database engine, a live storage check, and the
+  OIDC setup (issuer, redirect URI to register, rule, auto-registration, local login, number of
+  connected accounts). Secrets are never shown.
+- **D-86 · `LOG_LEVEL` is applied by silencing lower console levels.** readykit logs through
+  `console`; at start-up the methods below the configured level become no-ops. No logging library.
+- **D-87 · Version 0.3.0.** Phase 8 completes v0.2 (integrations) and v0.3 (OIDC, docs), so
+  `package.json` is 0.3.0. The version appears in backups (`app_version`) and the Open Food Facts
+  User-Agent.
+- **D-88 · OIDC configuration rules.** With OIDC enabled, `APP_URL` is required (start-up fails
+  otherwise): the redirect URI sent to the provider and the one shown on the admin page must be
+  the same, and without `APP_URL` Better Auth would send `http://localhost:PORT/…`.
+  `OIDC_DISABLE_LOCAL_LOGIN=true` with `OIDC_AUTO_REGISTER=false` is refused, because nobody could
+  ever create an account. On a new instance the login page always offers "Create an account"
+  (unless passwords are off), so the first admin can be created either way.
+- **D-89 · API restock requires a boolean flag.** `POST /api/v1/items/{id}/restock` needs
+  `restock_flag` as a JSON boolean; a missing or non-boolean value is a 400, never a silent "clear".
+  This matches the OpenAPI document, which already marked it required.
