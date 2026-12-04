@@ -12,6 +12,7 @@
 <main class="page narrow">
 	<h1>{m.login_title()}</h1>
 	<p class="muted">{m.app_tagline()}</p>
+	{#if data.restored}<p class="notice" role="status">{m.login_restored()}</p>{/if}
 	<FormError error={form?.error} />
 	{#if !data.oidc?.localDisabled}
 		<form method="post" onsubmit={() => (busy = true)}>
@@ -23,7 +24,7 @@
 					type="email"
 					autocomplete="username"
 					required
-					value={form?.email ?? ''}
+					defaultValue={form?.email ?? ''}
 				/>
 			</div>
 			<div class="field">

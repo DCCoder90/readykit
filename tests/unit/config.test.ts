@@ -41,6 +41,7 @@ describe('loadConfig', () => {
 
 	it('rejects invalid values', () => {
 		expect(() => loadConfig({ UPLOAD_MAX_MB: '-1' })).toThrow(ConfigError);
+		expect(() => loadConfig({ RESTORE_MAX_MB: '0' })).toThrow(ConfigError);
 		expect(() => loadConfig({ STORAGE_DRIVER: 'ftp' })).toThrow(ConfigError);
 	});
 });

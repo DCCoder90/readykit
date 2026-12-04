@@ -47,9 +47,9 @@ export function createLocalTestStorage(): { storage: LocalStorage; dir: string }
 }
 
 export async function createTestCtx(
-	opts: { storage?: 'local' | 's3'; uploadMaxBytes?: number } = {}
+	opts: { storage?: 'local' | 's3'; uploadMaxBytes?: number; kind?: 'sqlite' | 'postgres' } = {}
 ): Promise<TestCtx> {
-	const database = await createTestDatabase();
+	const database = await createTestDatabase({ kind: opts.kind });
 	const search = createSearchProvider(database.dialect);
 	await search.init(database.db);
 	let storage: Storage;

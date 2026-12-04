@@ -218,3 +218,60 @@ Code review (`/code-review` medium, on all changes since phase 3: phases 4–6) 
 Self-review: the worker only handles same-origin GETs; it never caches pages or `/api/*`. The snapshot
 endpoint requires a session and is `no-store, private`. `hooks.server.ts` returns early while
 `building`, so prerendering `/offline` opens no database (verified: `npm run build` creates no data dir).
+
+## Phase 7 — Backup / restore ✅
+
+Checklist (PLAN.md › Backup / restore; Verification "Backup → restore across SQLite ↔ Postgres"):
+
+| Requirement                                                              | Where                                             | Tested by                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin "Backup" downloads one `.readykit.tar.gz`                          | `routes/admin/backup/+server.ts`, admin page      | e2e `backup.e2e.ts` (download, file name)                                                                                                                                                                                                           |
+| manifest.json (app version, schema version, created_at, collections)     | `services/backup.ts` `writeBackup`                | `integration/backup.test.ts` › the archive holds a manifest…                                                                                                                                                                                        |
+| Every table as JSON (DB-agnostic)                                        | `BACKUP_TABLES`, `tables/<t>.json`                | same                                                                                                                                                                                                                                                |
+| All attachment files                                                     | `files/<storage key>` incl. thumbnails            | same; round trip compares bytes                                                                                                                                                                                                                     |
+| Import validates manifest/schema version, migrates older backups forward | `loadStaged`, `upgradeTables` / `BACKUP_UPGRADES` | 14 validation cases + upgrade-chain test                                                                                                                                                                                                            |
+| Summary shown before applying                                            | `/admin/restore?token=…`                          | e2e (summary lists collection, counts)                                                                                                                                                                                                              |
+| Restore into an empty instance                                           | `applyBackup` (`instanceIsEmpty`)                 | integration both engines; e2e                                                                                                                                                                                                                       |
+| Replace everything after a typed confirmation                            | `REPLACE_PHRASE`                                  | integration (missing → `instance_not_empty`, wrong → `confirmation_mismatch`, right → replaced and old files removed); e2e (button disabled until `REPLACE` typed)                                                                                  |
+| Backup → restore → compare on both DBs, across engines                   |                                                   | integration: SQLite→SQLite, SQLite→Postgres→SQLite (int-sqlite run); Postgres→Postgres, Postgres→SQLite→Postgres (int-postgres run); e2e: UI backup on one engine restored into a fresh server on the other, then sign-in with the backup's account |
+| Only the instance admin                                                  | routes check `is_instance_admin`                  | e2e › only the instance admin can download or restore backups                                                                                                                                                                                       |
+
+Also in this phase:
+
+- Per-route request size limits (D-68): attachments over 512 KB were refused by adapter-node's default
+  `BODY_SIZE_LIMIT` in the production build. This was a real bug from phase 2, found while sizing the
+  restore upload. Tests: `unit/body-limit.test.ts`; e2e › files over 512 KB upload; oversized form
+  posts are refused. I confirmed the e2e fails with `BODY_SIZE_LIMIT=512K` forced.
+- **Login bug fixed.** The login form blanked the typed email on submit: when `busy` flipped, the
+  re-render re-applied `value={form?.email ?? ''}`. So signing in with a password through the UI
+  never worked. Earlier e2e tests only signed up, never signed in, and "wrong password is
+  rejected" passed for the wrong reason. The login and register forms now use `defaultValue`. That
+  test now also signs in with the right password, and it fails without the fix. Unexpected sign-in
+  errors (anything that is not an `APIError`) are now logged.
+- The e2e private-server helper moved to `tests/e2e/server.ts`. It starts the throwaway services
+  itself, because the sqlite e2e run now also needs Postgres.
+
+Deviations: none from the plan. Decisions D-63…D-70.
+
+Test counts (phase 7): unit 50 · int-sqlite 139 · int-postgres 139 · e2e 27 × 2 DBs (incl. setup).
+
+Gate: check 0/0; lint clean; vitest both DBs green; Playwright both DBs green.
+
+Coverage (lines): services 96.1% (SQLite run), 96.2% (Postgres run).
+
+Self-review:
+
+- `backup.ts:151`: the export reads every table in one `repeatable read` transaction on Postgres
+  (SQLite: one transaction), so rows and file keys are consistent.
+- `backup.ts:253`: only regular files named `manifest.json`, `tables/<known>.json` or
+  `files/<valid storage key>` are accepted. `assertKey` blocks `..`, absolute paths and odd
+  characters, so nothing can be written outside the staging directory.
+- `backup.ts:270`: the unpacked size is capped (decompression bomb test).
+- `backup.ts:398-450`: the confirmation is checked before anything changes. Files are put first,
+  then one transaction deletes and inserts (parents before children, `backup.ts:434`), so a
+  failure leaves the old data. Old files are removed only after the commit.
+- `hooks.server.ts:56`: the body limit applies to every non-GET request before any route reads
+  the body.
+- The staging token is 32 random hex characters, checked by regex before it is used in a path
+  (`restore-staging.ts`).
+- Known limitation: the backup upload needs JavaScript (D-70).

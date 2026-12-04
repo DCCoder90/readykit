@@ -29,7 +29,7 @@
 					type="email"
 					autocomplete="email"
 					required
-					value={form?.email ?? ''}
+					defaultValue={form?.email ?? ''}
 				/>
 			</div>
 			<div class="field">

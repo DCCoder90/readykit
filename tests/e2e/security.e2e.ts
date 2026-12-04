@@ -1,4 +1,13 @@
-import { addLocation, createCollection, expect, go, signUp, test, uniqueEmail } from './fixtures';
+import {
+	addLocation,
+	createCollection,
+	expect,
+	go,
+	PASSWORD,
+	signUp,
+	test,
+	uniqueEmail
+} from './fixtures';
 import path from 'node:path';
 
 test('unauthenticated visitors are sent to sign in', async ({ page, request }) => {
@@ -10,7 +19,7 @@ test('unauthenticated visitors are sent to sign in', async ({ page, request }) =
 	expect(res.status()).toBe(303);
 });
 
-test('wrong password is rejected', async ({ page }) => {
+test('wrong password is rejected; the right one signs in', async ({ page }) => {
 	const email = await signUp(page);
 	await page.context().clearCookies();
 	await go(page, '/login');
@@ -18,6 +27,13 @@ test('wrong password is rejected', async ({ page }) => {
 	await page.getByLabel('Password').fill('not-the-password');
 	await page.getByRole('button', { name: 'Sign in' }).click();
 	await expect(page.getByRole('alert')).toContainText('Wrong email or password.');
+	// the email is kept; the right password signs in (regression: the form once blanked the email)
+	await expect(page.getByLabel('Email')).toHaveValue(email);
+	await page.getByLabel('Password').fill(PASSWORD);
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page).toHaveURL(/\/collections/);
+	await go(page, '/login');
+	await expect(page).not.toHaveURL(/\/login/);
 });
 
 test('non-members get 404 on pages, files and form actions', async ({ browser }) => {

@@ -32,4 +32,14 @@
 		</label>
 		<button class="primary" type="submit">{m.action_save()}</button>
 	</form>
+	<section class="card stack">
+		<h2>{m.admin_backup_title()}</h2>
+		<p>{m.admin_backup_body()}</p>
+		<p class="actions">
+			<a class="btn primary" href="/admin/backup" download data-sveltekit-reload>
+				{m.admin_backup_download()}
+			</a>
+			<a class="btn" href="/admin/restore">{m.admin_restore_link()}</a>
+		</p>
+	</section>
 </main>

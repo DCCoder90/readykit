@@ -220,3 +220,43 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   ("retired or in the trash") with a Remove button, instead of disappearing.
 - **D-62 · Snapshot refresh cadence** (amends D-51): after every full page load, after every form
   submission, on reconnect, and at most once a minute during other in-app navigation.
+- **D-63 · What a backup contains.** Every table except `sessions`, `verifications` (everyone signs in
+  again after a restore) and `search_documents` (rebuilt after the restore), plus every attachment
+  file and thumbnail, trashed ones included (the trash is restorable). Accounts keep their password
+  hashes (Better Auth scrypt, independent of `AUTH_SECRET`), so people sign in with the same
+  passwords on the new instance. Tables are read in one transaction (`repeatable read` on
+  PostgreSQL), so the copy is consistent. A file already missing from storage is listed in
+  `manifest.missing_files` instead of failing the backup.
+- **D-64 · Backup format.** `manifest.json` (`format: "readykit-backup"`, `format_version: 1`,
+  `app_version`, `schema_version` = last migration name, `source_dialect`, `created_at`, collections,
+  row counts, file count, missing files), `tables/<table>.json` (arrays of rows; every column is text,
+  a number or null, so rows move between SQLite and PostgreSQL unchanged), `files/<storage key>`.
+- **D-65 · Restore is check first, then apply.** The upload is unpacked into
+  `DATA_DIR/restore/<random token>` and validated (manifest, versions, every table present with the
+  manifest's row count, only known tables/columns, scalar values only, collections match, every
+  referenced file present, no links/directories/duplicates/unexpected paths, unpacked size limit).
+  Nothing changes until the admin confirms on the summary page. Uploads nobody confirms are removed
+  after a day. Foreign keys are checked by the database during the apply transaction; a backup whose
+  rows do not fit together is refused and the instance is left as it was.
+- **D-66 · "Empty instance" and the typed confirmation.** An instance with no collections (only
+  accounts and settings) is empty: the admin who just signed up on a fresh install restores
+  directly. Otherwise the admin types `REPLACE` (a fixed, untranslated word, so the server can check
+  it in any UI language) and everything is replaced. Old attachment files are removed from storage
+  after the new data is committed. Everyone, including the admin, is signed out and signs in with
+  the backup's accounts.
+- **D-67 · Older backups.** `BACKUP_UPGRADES` holds one upgrader per migration that changes a
+  backed-up table; a backup made with an older schema is upgraded step by step before validation. A
+  newer or unknown schema/format version is refused (`backup_version_unsupported`). There is only
+  the initial schema so far, so the mechanism is tested with injected upgraders.
+- **D-68 · Request size limits.** adapter-node's global `BODY_SIZE_LIMIT` (512 KB default) would
+  reject attachments and backups, so `server.js` lifts it and readykit enforces limits per route
+  (`src/lib/server/body-limit.ts`): attachment uploads `UPLOAD_MAX_MB` (+256 KB of form overhead),
+  backup uploads `RESTORE_MAX_MB` (new, default 4096), everything else 1 MB. Declared lengths over the
+  limit get 413 right away; streamed bodies are cut off once they pass it. A backup may unpack to at
+  most 4 × `RESTORE_MAX_MB`. Setting `BODY_SIZE_LIMIT` yourself still works as an outer cap.
+- **D-69 · Backup download is streamed** as it is written (no temporary copy on the server). If
+  reading storage fails part way, the download is aborted, so a browser never saves a truncated
+  file as complete.
+- **D-70 · Backup upload needs JavaScript.** The file is sent as the raw request body
+  (`POST /admin/restore/upload`), so the server can stream it to disk instead of buffering a
+  multipart form of up to `RESTORE_MAX_MB` in memory. The page says so in a `<noscript>`.

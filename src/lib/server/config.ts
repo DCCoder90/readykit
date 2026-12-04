@@ -29,6 +29,7 @@ const schema = z.object({
 	STORAGE_S3_FORCE_PATH_STYLE: bool,
 	STORAGE_S3_PREFIX: z.string().default(''),
 	UPLOAD_MAX_MB: z.coerce.number().positive().default(25),
+	RESTORE_MAX_MB: z.coerce.number().positive().default(4096),
 	OIDC_ISSUER: z.string().optional(),
 	OIDC_CLIENT_ID: z.string().optional(),
 	OIDC_CLIENT_SECRET: z.string().optional(),
@@ -64,6 +65,8 @@ export type Config = {
 				prefix: string;
 		  };
 	uploadMaxBytes: number;
+	/** largest backup file accepted for restore */
+	restoreMaxBytes: number;
 	oidc:
 		| {
 				issuer: string;
@@ -147,6 +150,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
 		authSecret: e.AUTH_SECRET,
 		storage,
 		uploadMaxBytes: Math.round(e.UPLOAD_MAX_MB * 1024 * 1024),
+		restoreMaxBytes: Math.round(e.RESTORE_MAX_MB * 1024 * 1024),
 		oidc,
 		schedulerEnabled: e.SCHEDULER_ENABLED ?? true,
 		sweepTime: e.SWEEP_TIME,

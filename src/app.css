@@ -471,3 +471,19 @@ details > summary {
 .offline-banner a {
 	font-weight: 400;
 }
+.warn {
+	color: var(--due);
+	background: var(--due-bg);
+	padding: 0.5rem 0.75rem;
+	border-radius: 8px;
+}
+dl.facts {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0.25rem 1rem;
+	margin: 0;
+}
+dl.facts dd {
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+}

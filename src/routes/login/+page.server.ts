@@ -1,3 +1,4 @@
+import { APIError } from 'better-auth';
 import { field } from '#lib/server/web.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { getSettings, userCount } from '#lib/server/services/instance.ts';
@@ -14,7 +15,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		registrationOpen: (await getSettings(db)).registration_open,
 		oidc: oidc ? { name: oidc.providerName, localDisabled: oidc.disableLocalLogin } : null,
-		next: safeNext(url.searchParams.get('next'))
+		next: safeNext(url.searchParams.get('next')),
+		restored: url.searchParams.get('restored') === '1'
 	};
 };
 
@@ -29,7 +31,9 @@ export const actions: Actions = {
 				body: { email, password },
 				headers: request.headers
 			});
-		} catch {
+		} catch (e) {
+			// wrong credentials are APIErrors; anything else is a server problem worth a log line
+			if (!(e instanceof APIError)) console.error('sign-in failed', e);
 			return fail(400, { error: 'invalid_credentials', email });
 		}
 		redirect(303, safeNext(url.searchParams.get('next')));

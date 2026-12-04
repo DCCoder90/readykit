@@ -2,48 +2,9 @@
  * PWA read-only offline mode (PLAN › Offline; PLAN › Verification: "kill the server and confirm the
  * installed PWA still browses"). The first test runs its own server so it can kill it.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { randomBytes } from 'node:crypto';
-import pg from 'pg';
 import { devices, type Page } from '@playwright/test';
-import { addLocation, createCollection, expect, go, signUp, test, type DbKind } from './fixtures';
-
-async function startServer(db: DbKind, port: number): Promise<ChildProcess> {
-	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rk-offline-'));
-	const env: Record<string, string | undefined> = {
-		...process.env,
-		PORT: String(port),
-		HOST: '127.0.0.1',
-		APP_URL: `http://localhost:${port}`,
-		DATA_DIR: dataDir,
-		AUTH_SECRET: randomBytes(32).toString('base64url'),
-		SCHEDULER_ENABLED: 'false'
-	};
-	if (db === 'postgres') {
-		const name = `rk_e2e_offline_${port}`;
-		const c = new pg.Client({
-			connectionString: 'postgres://readykit:readykit@127.0.0.1:55432/readykit'
-		});
-		await c.connect();
-		await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-		await c.query(`CREATE DATABASE ${name}`);
-		await c.end();
-		env.DATABASE_URL = `postgres://readykit:readykit@127.0.0.1:55432/${name}`;
-	}
-	const child = spawn(process.execPath, ['server.js'], { env, stdio: 'ignore' });
-	for (let i = 0; i < 100; i++) {
-		const ok = await fetch(`http://127.0.0.1:${port}/healthz`)
-			.then((r) => r.ok)
-			.catch(() => false);
-		if (ok) return child;
-		await new Promise((r) => setTimeout(r, 200));
-	}
-	child.kill();
-	throw new Error('offline test server did not start');
-}
+import { addLocation, createCollection, expect, go, signUp, test } from './fixtures';
+import { startServer } from './server';
 
 /** Waits until the service worker controls the page and the snapshot of the current page load is stored. */
 async function waitForOfflineCopy(page: Page) {

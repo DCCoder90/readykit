@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { addLocation, createCollection, expect, signUp, test } from './fixtures';
+import { addLocation, createCollection, expect, go, signUp, test } from './fixtures';
 
 const heic = path.resolve('tests/fixtures/images/sample.heic');
 
@@ -47,4 +47,26 @@ test('disallowed file types are rejected with a message', async ({ page }) => {
 		buffer: Buffer.from('<html><script>alert(1)</script></html>')
 	});
 	await expect(page.getByRole('alert')).toContainText("That file type isn't allowed.");
+});
+
+test('files over 512 KB upload; oversized form posts are refused', async ({ page, baseURL }) => {
+	await signUp(page);
+	const cid = await createCollection(page, 'Big files');
+	const loc = await addLocation(page, cid, 'Shelf');
+	await page.getByLabel('Add photos or files').setInputFiles({
+		name: 'generator-manual.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.alloc(1536 * 1024, 'a')
+	});
+	await expect(page.getByRole('link', { name: 'generator-manual.txt' })).toBeVisible();
+	await expect(page.getByText('1.5 MB')).toBeVisible();
+
+	const r = await page.request.post(`/c/${cid}/locations/${loc}?/delete`, {
+		headers: { 'content-type': 'application/x-www-form-urlencoded', origin: baseURL as string },
+		data: 'x='.concat('y'.repeat(2 * 1024 * 1024))
+	});
+	expect(r.status()).toBe(413);
+	// the location was not deleted
+	await go(page, `/c/${cid}/locations/${loc}`);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shelf');
 });

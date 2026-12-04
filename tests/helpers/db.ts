@@ -16,8 +16,10 @@ export interface TestDatabase extends Database {
 
 let counter = 0;
 
-export async function createTestDatabase(opts: { migrate?: boolean } = {}): Promise<TestDatabase> {
-	const kind = testDbKind();
+export async function createTestDatabase(
+	opts: { migrate?: boolean; kind?: 'sqlite' | 'postgres' } = {}
+): Promise<TestDatabase> {
+	const kind = opts.kind ?? testDbKind();
 	const name = `rk_${process.pid}_${Date.now().toString(36)}_${counter++}`;
 	let url: string;
 	let cleanup: () => Promise<void>;

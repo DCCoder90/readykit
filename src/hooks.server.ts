@@ -7,6 +7,7 @@ import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { initApp } from '#lib/server/app.ts';
 import { startScheduler } from '#lib/server/scheduler.ts';
+import { bodyLimitFor, limitBody } from '#lib/server/body-limit.ts';
 
 const appPromise = () => initApp({ authPlugins: [sveltekitCookies(getRequestEvent)] });
 
@@ -52,6 +53,15 @@ const handleApp: Handle = async ({ event, resolve }) => {
 	return svelteKitHandler({ event, resolve, auth: app.auth, building });
 };
 
+const handleBodyLimit: Handle = async ({ event, resolve }) => {
+	if (building || event.request.method === 'GET' || event.request.method === 'HEAD')
+		return resolve(event);
+	const { config } = await appPromise();
+	const limited = limitBody(event.request, bodyLimitFor(event.url.pathname, config));
+	if (limited instanceof Response) return limited;
+	return resolve({ ...event, request: limited });
+};
+
 const handleParaglide: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ request, locale }) => {
 		return resolve(
@@ -65,7 +75,7 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		);
 	});
 
-export const handle: Handle = sequence(handleApp, handleParaglide);
+export const handle: Handle = sequence(handleBodyLimit, handleApp, handleParaglide);
 
 export const handleError: HandleServerError = (input) => {
 	if (input.kind === 'app') return input.error;

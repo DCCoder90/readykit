@@ -23,6 +23,7 @@ describe('hard-coded UI string check', () => {
 		expect(check(code, 'Good.svelte')).toEqual([]);
 	});
 
+	// spawns two node processes; under a loaded coverage run that can take longer than 5 s
 	it('exits non-zero from the CLI on the bad fixture (this is what `npm run lint` runs)', () => {
 		let status = 0;
 		try {
@@ -38,7 +39,7 @@ describe('hard-coded UI string check', () => {
 				stdio: 'pipe'
 			})
 		).not.toThrow();
-	});
+	}, 30_000);
 
 	it('passes on the real source tree', () => {
 		expect(() =>
