@@ -10,6 +10,9 @@ const ALL_DBS = [
 ] as const;
 // E2E_DB=sqlite|postgres limits the run (and the servers started) to one database, e.g. in the CI matrix.
 const DBS = ALL_DBS.filter((d) => !process.env.E2E_DB || d.name === process.env.E2E_DB);
+// tests/e2e/desktop/*.e2e.ts run only in the desktop projects. A regex on the path below tests/e2e,
+// not a glob: '**/desktop/**' also matches a checkout under a "Desktop" folder (Windows ignores case).
+const DESKTOP_TESTS = /[\\/]tests[\\/]e2e[\\/]desktop[\\/][^\\/]+\.e2e\.ts$/;
 
 export default defineConfig<{ dbKind: 'sqlite' | 'postgres' }>({
 	testDir: 'tests/e2e',
@@ -39,7 +42,20 @@ export default defineConfig<{ dbKind: 'sqlite' | 'postgres' }>({
 		{
 			name: d.name,
 			dependencies: [`setup-${d.name}`],
+			testIgnore: DESKTOP_TESTS,
 			use: { baseURL: `http://localhost:${d.port}`, dbKind: d.name }
+		},
+		{
+			// the desktop shell (sidebar, top bar) at a laptop size
+			name: `${d.name}-desktop`,
+			dependencies: [`setup-${d.name}`],
+			testMatch: DESKTOP_TESTS,
+			use: {
+				...devices['Desktop Chrome'],
+				viewport: { width: 1440, height: 900 },
+				baseURL: `http://localhost:${d.port}`,
+				dbKind: d.name
+			}
 		}
 	])
 });

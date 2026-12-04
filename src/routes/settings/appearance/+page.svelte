@@ -2,6 +2,15 @@
 	import { enhance } from '$app/forms';
 	import { m } from '#lib/paraglide/messages.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import {
+		isHidden,
+		LANDING_DEFAULT,
+		landingChoices,
+		orderedSections,
+		type NavContext,
+		type NavSection
+	} from '#lib/nav.ts';
 	import {
 		ACCENT_PRESETS,
 		accentPair,
@@ -34,11 +43,26 @@
 	const isCustom = $derived(!ACCENT_PRESETS.some((a) => a.id === data.prefs.accent));
 	const custom = $derived(accentPair(data.prefs.accent));
 	let customRadio: HTMLInputElement | undefined = $state();
+
+	const SECTION_LABELS: Record<NavSection, () => string> = {
+		inventory: m.nav_section_inventory,
+		plan: m.nav_section_plan,
+		organize: m.nav_section_organize,
+		account: m.nav_section_account
+	};
+	const ctx = $derived<NavContext>({
+		collectionId: data.collection?.id ?? null,
+		role: data.role,
+		isAdmin: data.user.is_instance_admin
+	});
+	const nav = $derived(data.prefs.nav);
+	const sections = $derived(orderedSections(ctx, nav));
+	const landings = $derived(landingChoices(ctx));
 </script>
 
 <svelte:head><title>{m.appearance_title()} · {m.app_name()}</title></svelte:head>
 
-<main class="page narrow">
+<main class="page">
 	<p><a href="/settings">{m.user_settings()}</a></p>
 	<h1>{m.appearance_title()}</h1>
 	<p class="muted">{m.appearance_intro()}</p>
@@ -107,9 +131,159 @@
 
 		<button class="primary" type="submit">{m.appearance_apply()}</button>
 	</form>
+
+	<h2 id="h-nav">{m.nav_prefs_title()}</h2>
+	<p class="muted">{m.nav_prefs_intro()}</p>
+	{#if form && 'navApplied' in form}<p class="ok" role="status">{m.nav_prefs_applied()}</p>{/if}
+	<form
+		method="post"
+		action="?/nav"
+		class="card stack"
+		aria-labelledby="h-nav"
+		data-testid="nav-prefs"
+		use:enhance={() =>
+			({ update }) =>
+				update({ reset: false })}
+	>
+		{#each sections as s (s.id)}
+			<table class="navprefs">
+				<caption>{SECTION_LABELS[s.id]()}</caption>
+				<thead>
+					<tr>
+						<th scope="col">{m.nav_prefs_page()}</th>
+						<th scope="col" class="c">{m.nav_prefs_pinned()}</th>
+						<th scope="col" class="c">{m.nav_prefs_hidden()}</th>
+						<th scope="col" class="c">{m.nav_prefs_order()}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each s.items as i, n (i.id)}
+						{@const name = m[i.label]()}
+						<tr class:dim={isHidden(i, nav)}>
+							<th scope="row"><span class="pg"><Icon name={i.icon} size={18} />{name}</span></th>
+							<td class="c">
+								<input
+									type="checkbox"
+									name="pinned"
+									value={i.id}
+									checked={nav.pinned.includes(i.id)}
+									aria-label={m.nav_pin_label({ name })}
+								/>
+							</td>
+							<td class="c">
+								{#if i.fixed}
+									<span class="small muted">{m.nav_always_shown()}</span>
+								{:else}
+									<input
+										type="checkbox"
+										name="hidden"
+										value={i.id}
+										checked={nav.hidden.includes(i.id)}
+										aria-label={m.nav_hide_label({ name })}
+									/>
+								{/if}
+							</td>
+							<td class="c moves">
+								<button
+									type="submit"
+									name="move"
+									value="{i.id}:up"
+									class="mv"
+									disabled={n === 0}
+									aria-label={m.nav_move_up({ name })}
+								>
+									<Icon name="up" size={16} />
+								</button>
+								<button
+									type="submit"
+									name="move"
+									value="{i.id}:down"
+									class="mv"
+									disabled={n === s.items.length - 1}
+									aria-label={m.nav_move_down({ name })}
+								>
+									<Icon name="down" size={16} />
+								</button>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/each}
+		{#if landings.length}
+			<div class="field">
+				<label for="landing">{m.nav_landing()}</label>
+				<select
+					id="landing"
+					name="landing"
+					value={data.prefs.landing}
+					aria-describedby="landing-hint"
+				>
+					<option value={LANDING_DEFAULT}>{m.nav_landing_dashboard()}</option>
+					{#each landings as i (i.id)}<option value={i.id}>{m[i.label]()}</option>{/each}
+				</select>
+				<span class="hint" id="landing-hint">{m.nav_landing_hint()}</span>
+			</div>
+		{/if}
+		<button class="primary" type="submit">{m.nav_prefs_apply()}</button>
+	</form>
 </main>
 
 <style>
+	.navprefs {
+		margin-bottom: 0.5rem;
+	}
+	.navprefs caption {
+		text-align: left;
+		font-size: 0.75rem;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--muted);
+		padding: 0.25rem 0;
+	}
+	.navprefs thead th {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.navprefs th[scope='row'] {
+		font-weight: 500;
+	}
+	.navprefs td,
+	.navprefs th {
+		vertical-align: middle;
+	}
+	.navprefs .c {
+		text-align: center;
+		width: 6.5rem;
+		white-space: nowrap;
+	}
+	.navprefs input[type='checkbox'] {
+		margin: 0;
+		width: 1.1rem;
+		height: 1.1rem;
+	}
+	.pg {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.pg :global(.icon) {
+		color: var(--muted);
+	}
+	tr.dim .pg {
+		color: var(--muted);
+		opacity: 0.7;
+	}
+	.moves {
+		white-space: nowrap;
+	}
+	.mv {
+		min-height: 32px;
+		width: 32px;
+		padding: 0;
+	}
 	.swatches {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));

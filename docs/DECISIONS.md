@@ -399,3 +399,15 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   in-page changes and mirrors the prefs to `localStorage`, which the static offline page applies on
   mount. `light-dark()` needs Chrome/Edge 123, Firefox 120, Safari 17.5 (all 2024). Compact density
   applies from 768px only, so phones keep 44px touch targets.
+- **D-93 · Two navigations, one visible.** The sidebar (≥768px) and the bottom nav (<768px) are
+  both `<nav aria-label="Main">`; the one not in use is `display:none` at that width (never moved
+  off-screen), so assistive tech and role queries only ever find one. Shell controls that exist only
+  at one width follow the same rule. Shell labels avoid words that field labels use (Name, Search,
+  Collection, Kit, Date, …) because hidden elements still count for label lookups. Section titles in
+  the sidebar are not headings, so page heading structure is unchanged. One registry
+  (`src/lib/nav.ts`) drives the sidebar, `/more`, the landing choices and later the palette; Home and
+  Your settings cannot be hidden, and hidden pages stay on `/more`.
+- **D-94 · Icons are inline SVG from Lucide shapes.** About 30 icons live as shape data in
+  `src/lib/icons.ts` (with Lucide's ISC notice) and are rendered by `Icon.svelte` as `aria-hidden`
+  SVG with `currentColor` strokes: no icon font, no package, no CDN, nothing fetched at runtime,
+  and they follow the theme and accent automatically.

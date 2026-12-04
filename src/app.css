@@ -159,25 +159,7 @@ h3 {
 }
 
 /* ---------- header / nav ---------- */
-.topbar {
-	position: sticky;
-	top: 0;
-	z-index: 10;
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0.5rem var(--space);
-	background: var(--surface);
-	border-bottom: 1px solid var(--border);
-}
-.topbar .brand {
-	font-weight: 700;
-	text-decoration: none;
-	color: var(--text);
-}
-.topbar .spacer {
-	flex: 1;
-}
+/* The top bar and sidebar are styled in their components (TopBar.svelte, Sidebar.svelte). */
 .bottomnav {
 	position: fixed;
 	bottom: 0;
@@ -186,22 +168,34 @@ h3 {
 	z-index: 10;
 	display: flex;
 	justify-content: space-around;
-	background: var(--surface);
+	background: color-mix(in srgb, var(--surface) 94%, transparent);
+	backdrop-filter: blur(8px);
 	border-top: 1px solid var(--border);
-	padding: 0.25rem 0 calc(0.25rem + env(safe-area-inset-bottom));
+	padding: 0.2rem 0 calc(0.2rem + env(safe-area-inset-bottom));
 }
 .bottomnav a {
 	flex: 1;
-	text-align: center;
-	padding: 0.5rem 0.25rem;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.15rem;
+	padding: 0.35rem 0.25rem;
 	text-decoration: none;
 	color: var(--muted);
-	font-size: 0.8rem;
-	min-height: 44px;
+	font-size: 0.72rem;
+	font-weight: 500;
+	min-height: 52px;
 }
 .bottomnav a[aria-current='page'] {
 	color: var(--accent);
-	font-weight: 600;
+	font-weight: 700;
+}
+/* one navigation at a time: the bottom nav on phones, the sidebar from 768px */
+@media (min-width: 768px) {
+	.bottomnav {
+		display: none;
+	}
 }
 
 .banner {

@@ -379,3 +379,22 @@ Plan: `~/.claude/plans/hazy-popping-pinwheel-…md` (8 sub-phases; each passes t
 | Offline page applies the prefs mirrored to `localStorage`                          | `routes/+layout.svelte`, `routes/offline/+page.svelte`                         | e2e `appearance.e2e.ts` (`/offline` is dark)                                                                       |
 
 Decisions D-91, D-92.
+
+### 9.2 — App shell, sidebar navigation and nav prefs ✅
+
+| Requirement                                                                               | Where                                                                               | Tested by                                                                          |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Inline SVG icons (Lucide shapes, ISC notice), `aria-hidden`                               | `src/lib/icons.ts`, `components/Icon.svelte`                                        | `unit/nav.test.ts` (every nav icon exists); e2e (rendered everywhere)              |
+| Nav registry and prefs logic (visibility, order, pin, hide, move, current page, landing)  | `src/lib/nav.ts`                                                                    | `unit/nav.test.ts`                                                                 |
+| Desktop shell: sidebar (≥768px), top bar with quick find, Scan, New item, theme toggle    | `components/AppShell.svelte`, `Sidebar.svelte`, `TopBar.svelte`                     | e2e `desktop/shell.e2e.ts` (both DBs, 1440×900)                                    |
+| Phone shell unchanged: bottom nav with the same five labels (+ icons), sidebar hidden     | `components/BottomNav.svelte`, `app.css`                                            | e2e `shell.e2e.ts` and the full mobile suite                                       |
+| Shared shell data; `/settings` and `/admin` get the shell (last collection opened)        | `src/lib/server/shell.ts`, `routes/{settings,admin}/+layout.*`, `c/[cid]/+layout.*` | e2e (settings in the sidebar keeps the collection)                                 |
+| `/more` generated from the registry (hidden pages stay listed); new Inspections page      | `c/[cid]/more`, `c/[cid]/inspections`                                               | e2e `shell.e2e.ts`, `desktop/shell.e2e.ts`                                         |
+| Nav prefs on Appearance (pin / hide checkboxes, up/down, start page); theme toggle action | `settings/appearance` `?/nav`, `?/theme`                                            | e2e `desktop/shell.e2e.ts` (hide, pin, reorder, landing redirect, toggle persists) |
+| Landing redirect from `/` (default: the dashboard)                                        | `routes/+page.server.ts`                                                            | e2e `desktop/shell.e2e.ts`                                                         |
+| Desktop Playwright projects per DB; `integrations.e2e.ts` label made exact                | `playwright.config.ts`                                                              | `npm run gate`                                                                     |
+
+Notes: the desktop projects select `tests/e2e/desktop/` with a regex, because the glob `**/desktop/**`
+also matched this checkout's `C:\Users\…\Desktop\` path and silently dropped every mobile test. The
+top bar's quick-find link (`aria-label` "Quick find", `data-palette-trigger`) leads to the items list
+until the command palette (9.6) takes it over. Decisions D-93, D-94.

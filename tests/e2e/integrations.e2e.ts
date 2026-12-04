@@ -10,7 +10,7 @@ async function newToken(
 	scope: 'Read only' | 'Read and write'
 ) {
 	await go(page, '/settings');
-	await page.getByLabel('Collection').selectOption({ label: collection });
+	await page.getByLabel('Collection', { exact: true }).selectOption({ label: collection });
 	await page.locator('#t-name').fill(name);
 	await page.getByLabel('Access').selectOption({ label: scope });
 	await page.getByRole('button', { name: 'Create token' }).click();
