@@ -9,7 +9,8 @@ import { recordHistory } from './history.ts';
 import { getLocation, locationPath, subtreeIds, type Location } from './locations.ts';
 import { addQty, roundQty } from './qty.ts';
 import { reindexItem, reindexItems, searchItemIds } from './search.ts';
-import { assertCategory, assertTags } from './taxonomy.ts';
+import { assertCategory, assertTags, resolveTags } from './taxonomy.ts';
+import { newTagValue, splitTagText } from '../../tags.ts';
 import { findUnit } from './units.ts';
 import { boolish, optDecimal, optId, optInt, optText, parse, reqText } from './validate.ts';
 import { afterStockChange } from './hooks.ts';
@@ -46,7 +47,9 @@ export const itemInput = z
 				(v): unknown[] => (v == null ? [] : Array.isArray(v) ? (v as unknown[]) : [v]),
 				z.array(z.string())
 			)
-			.default([])
+			.default([]),
+		/** tag names, comma-separated (the item form without JavaScript, or text not yet entered) */
+		tags_text: optText(4000)
 	})
 	.superRefine((v, ctx) => {
 		if (v.location_id && v.parent_item_id) {
@@ -183,6 +186,12 @@ async function setTags(svc: Svc, access: Access, itemId: string, tagIds: string[
 	}
 }
 
+/** The item's tags from the form: ids, `new:<name>` values and the comma-separated names. */
+const formTags = (s: Svc, access: Access, data: { tags: string[]; tags_text?: string | null }) =>
+	resolveTags(s, access, [...data.tags, ...splitTagText(data.tags_text).map(newTagValue)], {
+		create: true
+	});
+
 async function tagIdsOf(svc: Svc, itemId: string): Promise<string[]> {
 	return (
 		await svc.db
@@ -199,7 +208,7 @@ export async function createItem(svc: Svc, access: Access, raw: unknown): Promis
 	const data = parse(itemInput, raw);
 	return tx(svc, async (s) => {
 		const now = nowIso(s);
-		const tags = await assertTags(s, access, data.tags);
+		const tags = await formTags(s, access, data);
 		const row: Item = {
 			id: newId(),
 			collection_id: access.collectionId,
@@ -246,7 +255,7 @@ export async function updateItem(
 	return tx(svc, async (s) => {
 		const before = await getItem(s, access, id);
 		const beforeTags = await tagIdsOf(s, id);
-		const tags = await assertTags(s, access, data.tags);
+		const tags = await formTags(s, access, data);
 		const now = nowIso(s);
 		const after: Item = {
 			...before,
@@ -334,6 +343,102 @@ export async function updateItem(
 		await reindexItems(s, [id, ...(before.name !== after.name ? await descendantIds(s, id) : [])]);
 		await afterStockChange(s, access, id);
 		return after;
+	});
+}
+
+/** Most items one bulk tag change may touch (one page of the items list). */
+export const BULK_TAG_MAX_ITEMS = 500;
+
+const tagList = z
+	.preprocess(
+		(v): unknown[] => (v == null ? [] : Array.isArray(v) ? (v as unknown[]) : [v]),
+		z.array(z.string().max(200))
+	)
+	.default([]);
+const bulkTagInput = z.object({
+	itemIds: z
+		.preprocess(
+			(v): unknown[] => (v == null ? [] : Array.isArray(v) ? (v as unknown[]) : [v]),
+			z.array(z.string().min(1).max(64))
+		)
+		.pipe(z.array(z.string()).min(1).max(BULK_TAG_MAX_ITEMS)),
+	add: tagList,
+	remove: tagList
+});
+
+/**
+ * Adds and removes tags on several items at once. `add` takes tag values like the item form
+ * (ids or `new:<name>`, created as needed); `remove` takes ids. A tag in both ends up removed.
+ * Each item whose tags change gets one history entry (before and after tags, like `updateItem`).
+ */
+export async function bulkTagItems(
+	svc: Svc,
+	access: Access,
+	raw: unknown
+): Promise<{ changed: number }> {
+	assertWrite(access);
+	const data = parse(bulkTagInput, raw);
+	const itemIds = [...new Set(data.itemIds)];
+	return tx(svc, async (s) => {
+		const items = await s.db
+			.selectFrom('items')
+			.selectAll()
+			.where('id', 'in', itemIds)
+			.where('collection_id', '=', access.collectionId)
+			.where('deleted_at', 'is', null)
+			.execute();
+		if (items.length !== itemIds.length)
+			throw new AppError('validation', 'unknown item', [
+				{ path: 'itemIds', message: 'unknown item' }
+			]);
+		const add = await resolveTags(s, access, data.add, { create: true });
+		const remove = new Set(await assertTags(s, access, data.remove));
+		const current = new Map<string, string[]>(itemIds.map((id) => [id, []]));
+		for (const r of await s.db
+			.selectFrom('item_tags')
+			.select(['item_id', 'tag_id'])
+			.where('item_id', 'in', itemIds)
+			.execute())
+			current.get(r.item_id)?.push(r.tag_id);
+		const now = nowIso(s);
+		const changed: string[] = [];
+		for (const item of items) {
+			const before = [...(current.get(item.id) ?? [])].sort();
+			const after = [...new Set([...before, ...add])].filter((t) => !remove.has(t)).sort();
+			if (before.join() === after.join()) continue;
+			const dropped = before.filter((t) => !after.includes(t));
+			const added = after.filter((t) => !before.includes(t));
+			if (dropped.length)
+				await s.db
+					.deleteFrom('item_tags')
+					.where('item_id', '=', item.id)
+					.where('tag_id', 'in', dropped)
+					.execute();
+			if (added.length)
+				await s.db
+					.insertInto('item_tags')
+					.values(
+						added.map((tag_id) => ({
+							collection_id: access.collectionId,
+							item_id: item.id,
+							tag_id
+						}))
+					)
+					.execute();
+			await s.db.updateTable('items').set({ updated_at: now }).where('id', '=', item.id).execute();
+			await recordHistory(
+				s,
+				access,
+				'item',
+				item.id,
+				'update',
+				{ ...item, tags: before },
+				{ ...item, updated_at: now, tags: after }
+			);
+			changed.push(item.id);
+		}
+		await reindexItems(s, changed);
+		return { changed: changed.length };
 	});
 }
 
@@ -474,6 +579,8 @@ export interface ItemFilters {
 	subtree?: boolean;
 	categoryId?: string;
 	tagId?: string;
+	/** items that have every one of these tags */
+	tagIds?: string[];
 	status?: 'active' | 'on_order' | 'retired';
 	parentItemId?: string;
 	kitsOnly?: boolean;
@@ -617,8 +724,7 @@ export async function listItems(
 		q = q.where('i.location_id', 'in', locs);
 	}
 	if (f.categoryId) q = q.where('i.category_id', '=', f.categoryId);
-	if (f.tagId) {
-		const tagId = f.tagId;
+	for (const tagId of new Set([...(f.tagId ? [f.tagId] : []), ...(f.tagIds ?? [])])) {
 		q = q.where((eb) =>
 			eb.exists(
 				eb

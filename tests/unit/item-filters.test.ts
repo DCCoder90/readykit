@@ -29,6 +29,22 @@ describe('item query', () => {
 		expect(parseItemQuery(toQueryString(a))).toEqual(a);
 	});
 
+	it('repeated tags: sorted, unique, capped; an old single tag still parses', () => {
+		const q = parseItemQuery('tag=t2&tag=t1&tag=t2&tag=bad%20id&q=x');
+		expect(q.filters.tags).toEqual(['t1', 't2']);
+		expect(toQueryString(q)).toBe('q=x&tag=t1&tag=t2');
+		expect(parseItemQuery('tag=t2&q=x&tag=t1')).toEqual(q);
+		expect(parseItemQuery('tag=t1').filters.tags).toEqual(['t1']);
+		const many = Array.from({ length: 30 }, (_, i) => `tag=t${String(i).padStart(2, '0')}`);
+		expect(parseItemQuery(many.join('&')).filters.tags).toHaveLength(20);
+		expect(toListOptions(q, 10).tagIds).toEqual(['t1', 't2']);
+		// a chip removes one tag; the last one removes the filter
+		expect(toQueryString(withQuery(q, { dropTag: 't1' }))).toBe('q=x&tag=t2');
+		const one = withQuery(withQuery(q, { dropTag: 't1' }), { dropTag: 't2' });
+		expect(one.filters).toEqual({ q: 'x', kits: false });
+		expect(q.filters.tags).toEqual(['t1', 't2']); // not mutated
+	});
+
 	it('drops invalid values', () => {
 		const q = parseItemQuery(
 			'status=lost&attention=soon&sort=price&dir=up&location=a%20b&category=&kits=yes'
@@ -61,7 +77,7 @@ describe('item query', () => {
 			locationId: undefined,
 			subtree: true,
 			categoryId: undefined,
-			tagId: undefined,
+			tagIds: undefined,
 			status: undefined,
 			kitsOnly: false,
 			attention: 'restock',

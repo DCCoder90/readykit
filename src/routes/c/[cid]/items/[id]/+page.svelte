@@ -50,9 +50,14 @@
 		{#if item.restock_flag}<span class="badge due">{m.badge_restock()}</span>{/if}
 		{#if item.needs_first_test}<span class="badge due">{m.badge_needs_first_test()}</span>{/if}
 		{#if data.category}<span class="badge">{data.category.name}</span>{/if}
-		{#each data.tags as t (t.id)}<span class="badge" style:background={t.color ?? undefined}>
+		{#each data.tags as t (t.id)}<a
+				class="badge tag"
+				href="{base}/items?tag={t.id}"
+				data-testid="item-tag"
+				style:background={t.color ?? undefined}
+			>
 				{t.name}
-			</span>{/each}
+			</a>{/each}
 	</div>
 	<FormError error={form?.error} issues={form?.issues} />
 	{#if data.used}<p class="ok" role="status">{m.use_saved()}</p>{/if}
@@ -344,6 +349,13 @@
 </main>
 
 <style>
+	a.tag {
+		color: inherit;
+		text-decoration: none;
+	}
+	a.tag:hover {
+		text-decoration: underline;
+	}
 	.notes {
 		white-space: pre-wrap;
 	}

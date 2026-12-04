@@ -4,7 +4,8 @@
  * parameter order, defaults left out), so two URLs that mean the same list give the same string.
  * Shared by the items page, the CSV export and saved views.
  *
- * Parameters: q, location, category, tag, status, kits=1, attention, sort, dir.
+ * Parameters: q, location, category, tag (repeated: items with every tag; sorted, at most
+ * MAX_TAG_FILTERS), status, kits=1, attention, sort, dir.
  */
 import type { ItemFilters } from './services/items.ts';
 
@@ -33,7 +34,8 @@ export interface ItemQueryFilters {
 	q: string;
 	location?: string;
 	category?: string;
-	tag?: string;
+	/** tag ids, sorted and unique; absent when not filtering by tag */
+	tags?: string[];
 	status?: ItemStatus;
 	kits: boolean;
 	attention?: AttentionKind;
@@ -51,6 +53,8 @@ export interface ItemQuery {
 }
 
 const MAX_Q = 200;
+/** Most tags one list can be filtered by. */
+export const MAX_TAG_FILTERS = 20;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const pick = <T extends string>(list: readonly T[], v: string | null): T | undefined =>
@@ -69,8 +73,17 @@ export function parseItemQuery(input: URLSearchParams | string): ItemQuery {
 	if (location) filters.location = location;
 	const category = id(p.get('category'));
 	if (category) filters.category = category;
-	const tag = id(p.get('tag'));
-	if (tag) filters.tag = tag;
+	const tags = [
+		...new Set(
+			p
+				.getAll('tag')
+				.map(id)
+				.filter((t) => t !== undefined)
+		)
+	]
+		.sort()
+		.slice(0, MAX_TAG_FILTERS);
+	if (tags.length) filters.tags = tags;
 	const status = pick(ITEM_STATUSES, p.get('status'));
 	if (status) filters.status = status;
 	const attention = pick(ATTENTION_KINDS, p.get('attention'));
@@ -90,7 +103,7 @@ export function toQueryString(query: ItemQuery): string {
 	if (q) out.set('q', q);
 	if (f.location) out.set('location', f.location);
 	if (f.category) out.set('category', f.category);
-	if (f.tag) out.set('tag', f.tag);
+	for (const t of f.tags ?? []) out.append('tag', t);
 	if (f.status) out.set('status', f.status);
 	if (f.kits) out.set('kits', '1');
 	if (f.attention) out.set('attention', f.attention);
@@ -101,12 +114,20 @@ export function toQueryString(query: ItemQuery): string {
 	return out.toString();
 }
 
-/** The same query with one change (sort, or a filter removed); for header and chip links. */
+/**
+ * The same query with one change (sort, a filter removed, or one tag of the tag filter removed);
+ * for header and chip links.
+ */
 export function withQuery(
 	query: ItemQuery,
-	change: { sort?: ItemSort | null; drop?: keyof ItemQueryFilters }
+	change: { sort?: ItemSort | null; drop?: keyof ItemQueryFilters; dropTag?: string }
 ): ItemQuery {
 	const filters = { ...query.filters };
+	if (change.dropTag) {
+		const rest = (filters.tags ?? []).filter((t) => t !== change.dropTag);
+		if (rest.length) filters.tags = rest;
+		else delete filters.tags;
+	}
 	if (change.drop === 'q') filters.q = '';
 	else if (change.drop === 'kits') filters.kits = false;
 	else if (change.drop) delete filters[change.drop];
@@ -129,7 +150,7 @@ export function toListOptions(query: ItemQuery, limit: number): ItemFilters {
 		locationId: f.location,
 		subtree: true,
 		categoryId: f.category,
-		tagId: f.tag,
+		tagIds: f.tags,
 		status: f.status,
 		kitsOnly: f.kits,
 		attention: f.attention,

@@ -265,6 +265,11 @@ ntfy and Apprise get a short Markdown version of the same digest.
   what needs attention, then **Export CSV** to download exactly that list. Values that a
   spreadsheet would run as a formula are escaped. **Save view** keeps the current filters and sort
   in the sidebar's **Views** group (they are yours alone, per collection).
+- **Tags.** Type in the item form's **Tags** field: suggestions appear as you type, Enter or a
+  comma adds one, and a name that does not exist yet becomes a new tag when you save (names match
+  regardless of case and accents, so "cafe" reuses "Café"). Choosing several tags in the items
+  list's filter shows only items that have all of them. Tick rows in the list to add or remove
+  tags on many items at once (**Change tags**).
 - **Quick find.** `Ctrl K`, `/`, the **Quick find** box in the top bar, or the search icon on a phone. See [Keyboard shortcuts](#keyboard-shortcuts).
 - **Appearance** (**Settings › Appearance**): theme, accent colour (presets or any colour, with text
   contrast picked for you), density (compact applies on wider screens only, so touch targets stay

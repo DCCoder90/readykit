@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import LocationOptions from './LocationOptions.svelte';
+	import TagInput from './TagInput.svelte';
 	import { toText } from '#lib/text.ts';
 
 	type V = Record<string, unknown>;
@@ -18,7 +19,7 @@
 		values?: V;
 		tree: { id: string; name: string; depth: number }[];
 		categories: { id: string; name: string }[];
-		tags: { id: string; name: string }[];
+		tags: { id: string; name: string; color?: string | null }[];
 		kits: { id: string; name: string }[];
 		templates: { id: string; name: string }[];
 		units: string[];
@@ -35,9 +36,7 @@
 	let placement = $state(values.parent_item_id ? 'kit' : 'location');
 	let isKit = $state(flag('is_kit'));
 	let restock = $state(flag('restock_flag'));
-	const selectedTags = $derived(
-		new Set(Array.isArray(values.tags) ? (values.tags as string[]) : [])
-	);
+	const selectedTags = $derived(Array.isArray(values.tags) ? (values.tags as string[]) : []);
 </script>
 
 <div class="field">
@@ -96,23 +95,16 @@
 	</div>
 </div>
 
-{#if tags.length}
-	<fieldset>
-		<legend>{m.field_tags()}</legend>
-		<div class="row">
-			{#each tags as t (t.id)}
-				<label class="check">
-					<input
-						type="checkbox"
-						name="tags"
-						value={t.id}
-						checked={selectedTags.has(t.id)}
-					/>{t.name}
-				</label>
-			{/each}
-		</div>
-	</fieldset>
-{/if}
+<TagInput
+	name="tags"
+	{tags}
+	selected={selectedTags}
+	text={str('tags_text')}
+	allowCreate
+	label={m.field_tags()}
+	inputId="tags"
+	hint={m.tags_hint()}
+/>
 
 <fieldset>
 	<legend>{m.item_stock()}</legend>

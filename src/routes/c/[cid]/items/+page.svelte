@@ -6,6 +6,7 @@
 	import { fmtDate, fmtNumber } from '#lib/format.ts';
 	import { dueState } from '#lib/dates.ts';
 	import LocationOptions from '#lib/components/LocationOptions.svelte';
+	import TagInput from '#lib/components/TagInput.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -44,7 +45,7 @@
 				return m.items_chip_pair({ label: m.field_location(), value: named(data.tree) });
 			case 'category':
 				return m.items_chip_pair({ label: m.field_category(), value: named(data.categories) });
-			case 'tag':
+			case 'tags':
 				return m.items_chip_pair({ label: m.field_tag(), value: named(data.tags) });
 			case 'status':
 				return m.items_chip_pair({
@@ -77,6 +78,21 @@
 		viewDialog?.close();
 	}
 
+	// bulk tagging: the rows chosen on this page (ids no longer listed drop out)
+	let picked = $state<string[]>([]);
+	const selected = $derived(picked.filter((id) => data.items.some((i) => i.id === id)));
+	const allPicked = $derived(
+		data.items.length > 0 && data.items.every((i) => selected.includes(i.id))
+	);
+	/** "Remove tags" offers the tags the selected items have. */
+	const removable = $derived.by(() => {
+		const on = new Set(selected.flatMap((id) => data.itemTags[id] ?? []));
+		return data.tags.filter((t) => on.has(t.id));
+	});
+	function pickAll(on: boolean) {
+		picked = on ? data.items.map((i) => i.id) : [];
+	}
+
 	const tone = (date: string | null) => {
 		const s = dueState(date, data.today, data.soonDays);
 		return s === 'overdue' ? 'overdue' : s === 'due' || s === 'soon' ? 'due' : '';
@@ -100,7 +116,7 @@
 			open={!!(
 				f.location ||
 				f.category ||
-				f.tag ||
+				f.tags ||
 				f.status ||
 				f.kits ||
 				f.attention ||
@@ -123,13 +139,13 @@
 						{#each data.categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
 					</select>
 				</div>
-				<div class="field">
-					<label for="f-tag">{m.field_tag()}</label>
-					<select id="f-tag" name="tag" value={f.tag ?? ''}>
-						<option value="">{m.filter_any()}</option>
-						{#each data.tags as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-					</select>
-				</div>
+				<TagInput
+					name="tag"
+					tags={data.tags}
+					selected={f.tags ?? []}
+					label={m.field_tags()}
+					inputId="f-tag"
+				/>
 				<div class="field">
 					<label for="f-status">{m.field_status()}</label>
 					<select id="f-status" name="status" value={f.status ?? ''}>
@@ -172,7 +188,7 @@
 
 	{#if data.chips.length}
 		<ul class="chips filterchips" aria-label={m.items_chips_label()}>
-			{#each data.chips as c (c.filter)}
+			{#each data.chips as c (`${c.filter}:${c.value}`)}
 				<li>
 					<a class="chip" href={c.href}>
 						{chipText(c.filter, c.value)}<span class="x" aria-hidden="true">×</span><span
@@ -214,13 +230,21 @@
 				<caption class="visually-hidden">{m.items_table_caption()}</caption>
 				<thead>
 					<tr>
-						{#each COLS as c (c.key)}
+						{#each COLS as c, ci (c.key)}
 							{@const dir = data.sortLinks[c.key].dir}
 							<th
 								scope="col"
 								class:num={c.key === 'quantity'}
 								aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined}
 							>
+								{#if ci === 0 && data.canWrite}<input
+										type="checkbox"
+										class="pick"
+										aria-label={m.items_select_all()}
+										checked={allPicked}
+										indeterminate={selected.length > 0 && !allPicked}
+										onchange={(e) => pickAll(e.currentTarget.checked)}
+									/>{/if}
 								<a href={data.sortLinks[c.key].href}>
 									{c.label()}<span class="arrow" aria-hidden="true">
 										{dir === 'asc' ? '▲' : dir === 'desc' ? '▼' : ''}
@@ -234,6 +258,13 @@
 					{#each data.items as i (i.id)}
 						<tr>
 							<td class="c-item">
+								{#if data.canWrite}<input
+										type="checkbox"
+										class="pick"
+										aria-label={m.items_select_row({ item: i.name })}
+										value={i.id}
+										bind:group={picked}
+									/>{/if}
 								{#if data.photos[i.id]}<img
 										class="mini"
 										src="{base}/files/{data.photos[i.id]}?v=thumb"
@@ -270,6 +301,52 @@
 		</div>
 	{:else}
 		<p class="empty">{m.search_no_results()}</p>
+	{/if}
+	{#if form && 'bulkChanged' in form}
+		<p class="ok small" role="status" data-testid="bulk-done">
+			{m.tags_bulk_done({ count: Number(form.bulkChanged) })}
+		</p>
+	{/if}
+	{#if data.canWrite && selected.length}
+		<form
+			method="post"
+			action={data.viewQuery ? `?${data.viewQuery}&/bulkTags` : '?/bulkTags'}
+			class="card bulkbar"
+			aria-label={m.tags_bulk_label()}
+			data-testid="bulk-bar"
+			use:enhance={() =>
+				async ({ result, update }) => {
+					await update();
+					if (result.type === 'success') picked = [];
+				}}
+		>
+			{#each selected as id (id)}<input type="hidden" name="item_id" value={id} />{/each}
+			<div class="row spread">
+				<strong aria-live="polite">{m.tags_bulk_selected({ count: selected.length })}</strong>
+				<button type="button" class="linkish" onclick={() => pickAll(false)}>
+					{m.tags_bulk_clear()}
+				</button>
+			</div>
+			{#if form && 'error' in form && !('values' in form && form.values)}
+				<FormError error={String(form.error)} issues={form.issues} />
+			{/if}
+			<div class="bulkfields">
+				<TagInput
+					name="add_tag"
+					tags={data.tags}
+					allowCreate
+					label={m.tags_bulk_add()}
+					inputId="bulk-add"
+				/>
+				<TagInput
+					name="drop_tag"
+					tags={removable}
+					label={m.tags_bulk_remove()}
+					inputId="bulk-remove"
+				/>
+				<button class="primary" type="submit">{m.tags_bulk_submit()}</button>
+			</div>
+		</form>
 	{/if}
 
 	<dialog
@@ -389,6 +466,46 @@
 	}
 	.viewdlg h2 {
 		margin-top: 0;
+	}
+	.pick {
+		width: 1.1rem;
+		height: 1.1rem;
+		min-height: 0;
+		margin: 0 0.5rem 0 0;
+		vertical-align: middle;
+	}
+	.bulkbar {
+		position: sticky;
+		bottom: calc(64px + env(safe-area-inset-bottom));
+		z-index: 15;
+		margin-top: var(--gap);
+		box-shadow: 0 -4px 20px rgb(0 0 0 / 0.12);
+	}
+	@media (min-width: 768px) {
+		.bulkbar {
+			bottom: 0.75rem;
+		}
+	}
+	.bulkfields {
+		display: grid;
+		gap: 0 0.75rem;
+		align-items: end;
+	}
+	@media (min-width: 768px) {
+		.bulkfields {
+			grid-template-columns: 1fr 1fr auto;
+		}
+		.bulkfields button {
+			margin-bottom: var(--gap);
+		}
+	}
+	.linkish {
+		border: 0;
+		background: none;
+		color: var(--accent);
+		min-height: 0;
+		padding: 0.25rem;
+		text-decoration: underline;
 	}
 	.arrow {
 		margin-left: 0.25rem;

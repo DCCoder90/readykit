@@ -3,7 +3,8 @@ import { z } from 'zod';
 import type { Row } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { newId } from '../ids.ts';
-import { assertRead, assertWrite, nowIso, tx, type Access, type Svc } from './context.ts';
+import { MAX_NEW_TAGS, TAG_NAME_MAX, parseTagValue, tagKey } from '../../tags.ts';
+import { assertRead, assertWrite, canWrite, nowIso, tx, type Access, type Svc } from './context.ts';
 import { recordHistory } from './history.ts';
 import { reindexItems } from './search.ts';
 import { optText, parse, reqText } from './validate.ts';
@@ -34,21 +35,29 @@ export async function listTaxonomy(
 export async function createTaxonomy(svc: Svc, access: Access, kind: TaxonomyKind, raw: unknown) {
 	assertWrite(access);
 	const data = parse(input, raw);
-	return tx(svc, async (s) => {
-		const now = nowIso(s);
-		const row = {
-			id: newId(),
-			collection_id: access.collectionId,
-			name: data.name,
-			color: data.color ?? null,
-			created_at: now,
-			updated_at: now,
-			deleted_at: null
-		};
-		await s.db.insertInto(TABLE[kind]).values(row).execute();
-		await recordHistory(s, access, kind, row.id, 'create', null, row);
-		return row;
-	});
+	return tx(svc, async (s) => insertTaxonomy(s, access, kind, data));
+}
+
+/** Inserts a category/tag and records its history (inside the caller's transaction). */
+async function insertTaxonomy(
+	svc: Svc,
+	access: Access,
+	kind: TaxonomyKind,
+	data: { name: string; color?: string | null }
+) {
+	const now = nowIso(svc);
+	const row = {
+		id: newId(),
+		collection_id: access.collectionId,
+		name: data.name,
+		color: data.color ?? null,
+		created_at: now,
+		updated_at: now,
+		deleted_at: null
+	};
+	await svc.db.insertInto(TABLE[kind]).values(row).execute();
+	await recordHistory(svc, access, kind, row.id, 'create', null, row);
+	return row;
 }
 
 async function getLive(svc: Svc, access: Access, kind: TaxonomyKind, id: string) {
@@ -129,6 +138,61 @@ export async function assertTags(svc: Svc, access: Access, ids: string[]): Promi
 	if (found.length !== unique.length)
 		throw new AppError('validation', 'unknown tag', [{ path: 'tags', message: 'unknown tag' }]);
 	return unique;
+}
+
+const tagIssue = (message: string) =>
+	new AppError('validation', message, [{ path: 'tags', message }]);
+
+/**
+ * Tag values from a form or the API → live tag ids of the collection, de-duplicated. A value is
+ * an id (checked like `assertTags`) or `new:<name>`: a name reuses the oldest live tag whose name
+ * matches it case-, accent- and punctuation-insensitively (`tagKey`), and otherwise creates the
+ * tag, when `create` is on and the caller may write (at most `MAX_NEW_TAGS` per call). Runs in
+ * the caller's transaction, so an item and the tags made for it are saved together.
+ */
+export async function resolveTags(
+	svc: Svc,
+	access: Access,
+	values: readonly string[],
+	opts: { create: boolean }
+): Promise<string[]> {
+	const ids: string[] = [];
+	const names: string[] = [];
+	for (const v of values) {
+		const p = parseTagValue(v);
+		if (p && 'id' in p) ids.push(p.id);
+		else if (p) names.push(p.name);
+	}
+	const out = await assertTags(svc, access, ids);
+	if (names.length) {
+		const live = await svc.db
+			.selectFrom('tags')
+			.select(['id', 'name'])
+			.where('collection_id', '=', access.collectionId)
+			.where('deleted_at', 'is', null)
+			.orderBy('created_at')
+			.orderBy('id')
+			.execute();
+		const byKey = new Map<string, string>();
+		for (const t of live) if (!byKey.has(tagKey(t.name))) byKey.set(tagKey(t.name), t.id);
+		const missing = new Map<string, string>();
+		for (const name of names) {
+			const key = tagKey(name);
+			const id = byKey.get(key);
+			if (id) out.push(id);
+			else if (!missing.has(key)) missing.set(key, name);
+		}
+		if (missing.size) {
+			if (!opts.create || !canWrite(access)) throw tagIssue('unknown tag');
+			if (missing.size > MAX_NEW_TAGS) throw tagIssue(`at most ${MAX_NEW_TAGS} new tags at a time`);
+			for (const name of missing.values()) {
+				if (name.length > TAG_NAME_MAX)
+					throw tagIssue(`tag names are at most ${TAG_NAME_MAX} characters`);
+				out.push((await insertTaxonomy(svc, access, 'tag', { name })).id);
+			}
+		}
+	}
+	return [...new Set(out)];
 }
 
 export async function assertCategory(

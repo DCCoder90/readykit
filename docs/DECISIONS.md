@@ -490,3 +490,17 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   every page, `tests/unit/shell-labels.test.ts` reads the message keys those components use and
   fails when one contains a word the e2e locators look for (D-93); the few pre-existing exceptions
   are listed, with reasons, in that test.
+- **D-103 · Type-in tags: names match loosely, several tags mean all, bulk changes are item
+  updates.** Forms post a tag as its id or as `new:<name>` (or, without JavaScript, as
+  comma-separated `tags_text`); `resolveTags` turns names into ids inside the caller's transaction,
+  so an item and the tags made for it are saved together. A name reuses the oldest live tag whose
+  name is the same after `normalizeText` (case, accents and punctuation ignored); deleted tags are
+  never reused, and only someone with write access can create one (at most 30 per request, names
+  up to 80 characters). There is still no unique index on tag names, so two tags made on the
+  Categories & tags page can share a name; typing then picks the older one. The items list's tag
+  filter is a repeated `tag=` parameter (sorted, at most 20) and an item must have every chosen
+  tag, so old single-tag URLs and saved views mean what they did; `GET /api/v1/items?tag=` is
+  unchanged. Bulk tagging (at most 500 items, one page of the list) records one ordinary `update`
+  history entry per item whose tags actually change, with the tags before and after like the item
+  form; a tag both added and removed ends up removed. The bulk bar needs JavaScript (selection is
+  client state); the item form and the filter work without it.

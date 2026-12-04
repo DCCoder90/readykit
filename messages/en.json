@@ -865,5 +865,64 @@
 				"countPlural=other": "{count} matches"
 			}
 		}
+	],
+	"tags_hint": "Find a tag or make a new one: Enter or a comma adds it.",
+	"tags_placeholder": "Add a tag…",
+	"tags_comma_hint": "Separate tags with commas.",
+	"tags_new_marker": "new",
+	"tags_remove": "Remove {tag}",
+	"tags_suggestions": "Tag suggestions",
+	"tags_create": "Create “{tag}”",
+	"tags_suggestion_count": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 suggestion",
+				"countPlural=other": "{count} suggestions"
+			}
+		}
+	],
+	"items_select_row": "Select {item}",
+	"items_select_all": "Select all on this page",
+	"tags_bulk_label": "Tag the selected items",
+	"tags_bulk_selected": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 selected",
+				"countPlural=other": "{count} selected"
+			}
+		}
+	],
+	"tags_bulk_add": "Add tags",
+	"tags_bulk_remove": "Remove tags",
+	"tags_bulk_submit": "Change tags",
+	"tags_bulk_clear": "Clear selection",
+	"tags_bulk_done": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 item changed.",
+				"countPlural=other": "{count} items changed."
+			}
+		}
 	]
 }

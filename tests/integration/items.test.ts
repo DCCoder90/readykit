@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+	bulkTagItems,
 	createItem,
+	deleteItem,
 	getItemDetail,
 	listItems,
 	moveItem,
@@ -16,9 +18,9 @@ import {
 	updateBatch
 } from '#lib/server/services/batches.ts';
 import { createLocation } from '#lib/server/services/locations.ts';
-import { createTaxonomy } from '#lib/server/services/taxonomy.ts';
+import { createTaxonomy, listTaxonomy } from '#lib/server/services/taxonomy.ts';
 import { listHistory } from '#lib/server/services/history.ts';
-import { createTestCtx, ownerWithCollection, type TestCtx } from '../helpers/svc.ts';
+import { createTestCtx, memberAccess, ownerWithCollection, type TestCtx } from '../helpers/svc.ts';
 
 describe('items and batches', () => {
 	let ctx: TestCtx;
@@ -201,5 +203,131 @@ describe('items and batches', () => {
 				.sort()
 		).toEqual(['First aid pouch', 'Flashlight', 'Go bag']);
 		expect((await getItem(ctx.svc, access, inner.id)).parent_item_id).toBe(bag.id);
+	});
+
+	it('creates and updates items with typed tag names, atomically and with history', async () => {
+		const { access } = await ownerWithCollection(ctx.svc);
+		const rope = await createTaxonomy(ctx.svc, access, 'tag', { name: 'Rope' });
+		const item = await createItem(ctx.svc, access, {
+			name: 'Tarp',
+			tags: [rope.id, 'new:Rain gear'],
+			tags_text: 'ROPE, Camping ,'
+		});
+		const names = async () =>
+			(await getItemDetail(ctx.svc, access, item.id)).tags.map((t) => t.name);
+		expect(await names()).toEqual(['Camping', 'Rain gear', 'Rope']);
+		expect((await listTaxonomy(ctx.svc, access, 'tag')).map((t) => t.name)).toEqual([
+			'Camping',
+			'Rain gear',
+			'Rope'
+		]);
+
+		// a failing item creates no tags
+		await expect(
+			createItem(ctx.svc, access, { name: 'Bad', location_id: 'nope', tags: ['new:Orphan'] })
+		).rejects.toMatchObject({ code: 'validation' });
+		expect((await listTaxonomy(ctx.svc, access, 'tag')).map((t) => t.name)).not.toContain('Orphan');
+
+		await updateItem(ctx.svc, access, item.id, {
+			name: 'Tarp',
+			tags: ['new:rain-gear', 'new:Shelter']
+		});
+		expect(await names()).toEqual(['Rain gear', 'Shelter']);
+		const shelter = (await listTaxonomy(ctx.svc, access, 'tag')).find((t) => t.name === 'Shelter');
+		const h = await listHistory(ctx.svc, access, { entityType: 'item', entityId: item.id });
+		expect(h.map((e) => e.action)).toEqual(['update', 'create']);
+		expect((h[0].after as { tags: string[] }).tags).toContain(shelter?.id);
+		expect((h[0].before as { tags: string[] }).tags).toContain(rope.id);
+		const th = await listHistory(ctx.svc, access, { entityType: 'tag', entityId: shelter?.id });
+		expect(th.map((e) => e.action)).toEqual(['create']);
+	});
+
+	it('lists items that have every one of several tags; a single tagId still works', async () => {
+		const { access } = await ownerWithCollection(ctx.svc);
+		const a = await createTaxonomy(ctx.svc, access, 'tag', { name: 'a' });
+		const b = await createTaxonomy(ctx.svc, access, 'tag', { name: 'b' });
+		await createItem(ctx.svc, access, { name: 'Both', tags: [a.id, b.id] });
+		await createItem(ctx.svc, access, { name: 'Only A', tags: [a.id] });
+		await createItem(ctx.svc, access, { name: 'None' });
+		const list = async (f: Parameters<typeof listItems>[2]) =>
+			(await listItems(ctx.svc, access, f)).map((i) => i.name);
+		expect(await list({ tagIds: [a.id, b.id] })).toEqual(['Both']);
+		expect(await list({ tagIds: [a.id] })).toEqual(['Both', 'Only A']);
+		expect(await list({ tagId: a.id })).toEqual(['Both', 'Only A']);
+		expect(await list({ tagId: b.id, tagIds: [a.id] })).toEqual(['Both']);
+		expect(await list({ tagIds: [] })).toEqual(['Both', 'None', 'Only A']);
+	});
+
+	it('bulk tags items: adds, removes, history only for changed items', async () => {
+		const { access, collection } = await ownerWithCollection(ctx.svc);
+		const a = await createTaxonomy(ctx.svc, access, 'tag', { name: 'a' });
+		const b = await createTaxonomy(ctx.svc, access, 'tag', { name: 'b' });
+		const one = await createItem(ctx.svc, access, { name: 'One', tags: [a.id] });
+		const two = await createItem(ctx.svc, access, { name: 'Two', tags: [a.id, b.id] });
+		const tagNames = async (id: string) =>
+			(await getItemDetail(ctx.svc, access, id)).tags.map((t) => t.name);
+
+		// two already has b: only one changes
+		expect(
+			await bulkTagItems(ctx.svc, access, { itemIds: [one.id, two.id, one.id], add: [b.id] })
+		).toEqual({ changed: 1 });
+		expect(await tagNames(one.id)).toEqual(['a', 'b']);
+		const hist = async (id: string) =>
+			(await listHistory(ctx.svc, access, { entityType: 'item', entityId: id })).map(
+				(e) => e.action
+			);
+		expect(await hist(one.id)).toEqual(['update', 'create']);
+		expect(await hist(two.id)).toEqual(['create']);
+
+		// add a new tag by name, remove a; a tag in both lists ends up removed
+		expect(
+			await bulkTagItems(ctx.svc, access, {
+				itemIds: [one.id, two.id],
+				add: ['new:Fresh', b.id],
+				remove: [a.id, b.id]
+			})
+		).toEqual({ changed: 2 });
+		expect(await tagNames(one.id)).toEqual(['Fresh']);
+		expect(await tagNames(two.id)).toEqual(['Fresh']);
+		const [entry] = await listHistory(ctx.svc, access, { entityType: 'item', entityId: two.id });
+		expect((entry.before as { tags: string[] }).tags).toEqual([a.id, b.id].sort());
+		// searchable by the new tag
+		expect((await listItems(ctx.svc, access, { q: 'fresh' })).map((i) => i.name).sort()).toEqual([
+			'One',
+			'Two'
+		]);
+
+		// nothing to change
+		expect(await bulkTagItems(ctx.svc, access, { itemIds: [one.id], remove: [a.id] })).toEqual({
+			changed: 0
+		});
+
+		// other collections' items, trashed items, unknown tags, empty selections, viewers
+		const other = await ownerWithCollection(ctx.svc);
+		const theirs = await createItem(ctx.svc, other.access, { name: 'Theirs' });
+		await expect(
+			bulkTagItems(ctx.svc, access, { itemIds: [one.id, theirs.id], add: [a.id] })
+		).rejects.toMatchObject({ code: 'validation' });
+		expect(await tagNames(one.id)).toEqual(['Fresh']);
+		const trashed = await createItem(ctx.svc, access, { name: 'Gone' });
+		await deleteItem(ctx.svc, access, trashed.id);
+		await expect(
+			bulkTagItems(ctx.svc, access, { itemIds: [trashed.id], add: [a.id] })
+		).rejects.toMatchObject({ code: 'validation' });
+		await expect(
+			bulkTagItems(ctx.svc, access, { itemIds: [one.id], remove: ['new:a'] })
+		).rejects.toMatchObject({ code: 'validation' });
+		await expect(bulkTagItems(ctx.svc, access, { itemIds: [] })).rejects.toMatchObject({
+			code: 'validation'
+		});
+		await expect(
+			bulkTagItems(ctx.svc, access, {
+				itemIds: Array.from({ length: 501 }, (_, i) => `id${i}`)
+			})
+		).rejects.toMatchObject({ code: 'validation' });
+		const viewer = await memberAccess(ctx.svc, collection.id, 'viewer');
+		await expect(
+			bulkTagItems(ctx.svc, viewer, { itemIds: [one.id], add: [a.id] })
+		).rejects.toMatchObject({ code: 'forbidden' });
 	});
 });

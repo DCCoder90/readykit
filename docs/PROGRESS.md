@@ -497,6 +497,29 @@ Notes: the offline page cannot use `AppShell` (prerendered, no session), so its 
 the sidebar's and bottom nav's look with scoped styles. Item lists there stay lists (the offline
 e2e counts `li` rows). Decision D-102.
 
+### 9.9 — Type-in tags, multi-tag filter and bulk tagging (v0.4.1) ✅
+
+| Requirement                                                                                                                                                             | Where                                              | Tested by                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Tag value helpers: split comma text, clean names, `tagKey`, `new:` values, chip de-duplication                                                                          | `src/lib/tags.ts`                                  | `unit/tag-input.test.ts`                                                            |
+| `resolveTags` (ids or names; loose match, oldest wins, create with history, write access, 30 cap, 80 chars)                                                             | `services/taxonomy.ts` (`insertTaxonomy` shared)   | `integration/taxonomy.test.ts` (both DBs)                                           |
+| Item create/update accept `new:<name>` and `tags_text`; atomic with the item; history unchanged in shape                                                                | `services/items.ts`                                | `integration/items.test.ts`                                                         |
+| `TagInput.svelte`: chips + ARIA combobox/listbox, highlighted suggestions, Enter/comma/paste/Backspace/arrows/Esc, "Create “x”"; no-JS fallback (text, or multi-select) | `components/TagInput.svelte`, `ItemForm.svelte`    | e2e `desktop/tags.e2e.ts`, `tags.e2e.ts` (phone)                                    |
+| Item page tag chips link to the list filtered by that tag                                                                                                               | `routes/c/[cid]/items/[id]/+page.svelte`           | e2e `desktop/tags.e2e.ts`                                                           |
+| Multi-tag filter: repeated `tag=` (sorted, unique, ≤ 20), AND in `listItems` (`tagIds`), one chip per tag                                                               | `item-filters.ts`, `services/items.ts`, items page | `unit/item-filters.test.ts`; `integration/items.test.ts`; e2e `desktop/tags.e2e.ts` |
+| `bulkTagItems` (≤ 500 live items of the collection, add by value, remove by id, history per changed item)                                                               | `services/items.ts`                                | `integration/items.test.ts` (both DBs)                                              |
+| Items page: row and select-all checkboxes (writers), sticky bulk bar, `?<query>&/bulkTags`, "N items changed"                                                           | `routes/c/[cid]/items/+page.*`                     | e2e `desktop/tags.e2e.ts`                                                           |
+| Version 0.4.1                                                                                                                                                           | `package.json`, `package-lock.json`                | by hand                                                                             |
+
+Notes: no schema change. The row checkboxes sit in the item cell (so the first-column locators and
+the phone card layout are unchanged) and are named by `aria-label` "Select ‹item›", which adds no
+text that `getByText` could find. The bulk form's fields are `item_id`, `add_tag` and `drop_tag`:
+a control named `remove` shadows `HTMLFormElement.remove()`, which Svelte calls when the bar goes
+away. Decision D-103.
+
+Gate (both databases): check 0/0 · lint clean · vitest 584 tests in 78 files · build · e2e 98
+(40 + 40 phone, 9 + 9 desktop, 2 setup).
+
 ### Phase 9 summary
 
 - 8 sub-phases (9.1–9.8), each committed after a passing gate. Two additive migrations:
