@@ -45,7 +45,27 @@
 	{#if form && 'saved' in form}<p class="ok" role="status">{m.saved()}</p>{/if}
 
 	<h2>{m.group_members()}</h2>
-	<p class="small muted">{manual ? m.group_manual() : m.group_rule()}</p>
+	<p class="small muted" data-testid="group-rule">
+		{#if manual || !data.ruleSummary}
+			{manual ? m.group_manual() : m.group_rule()}
+		{:else}
+			{@const parts = data.ruleSummary.conditions.map((c) => {
+				const value = c.value ?? m.group_rule_cond_removed();
+				const key = `${c.field}${c.negate ? '_not' : ''}` as const;
+				return {
+					tag: m.group_rule_cond_tag,
+					tag_not: m.group_rule_cond_tag_not,
+					category: m.group_rule_cond_category,
+					category_not: m.group_rule_cond_category_not,
+					name: m.group_rule_cond_name,
+					name_not: m.group_rule_cond_name_not
+				}[key]({ value });
+			})}
+			{data.ruleSummary.mode === 'any'
+				? m.group_rule_summary_any({ conditions: parts.join(', ') })
+				: m.group_rule_summary_all({ conditions: parts.join(', ') })}
+		{/if}
+	</p>
 	{#if t.members.length}
 		<ul class="list" data-testid="group-members">
 			{#each t.members as mem (mem.item_id)}

@@ -10,7 +10,7 @@ import {
 import { listItems } from '#lib/server/services/items.ts';
 import { listTaxonomy } from '#lib/server/services/taxonomy.ts';
 import { UNIT_CODES } from '#lib/server/services/units.ts';
-import { parseStoredRule } from '#lib/server/services/match.ts';
+import { parseStoredGroupRule } from '#lib/server/services/match.ts';
 import { act, collectionAccess, field, guard } from '#lib/server/web.ts';
 import { groupFromForm } from '#lib/server/group-form.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -36,14 +36,27 @@ export const load: PageServerLoad = async (event) => {
 					.filter((i) => !i.is_kit && !memberIds.has(i.id))
 					.map((i) => ({ id: i.id, name: i.name }))
 			: [];
+	const rule = group.membership === 'rule' ? parseStoredGroupRule(group.rule) : null;
+	const tags = await listTaxonomy(svc, access, 'tag');
+	const categories = await listTaxonomy(svc, access, 'category');
+	const names = new Map([...tags, ...categories].map((t) => [t.id, t.name]));
 	return {
 		group,
 		totals,
 		candidates,
-		values: { ...group, rule: parseStoredRule(group.rule) ?? {} },
+		values: { ...group, rule: rule ?? {} },
+		// readable rule for the page; names are null for tags/categories in the trash
+		ruleSummary: rule && {
+			mode: rule.mode,
+			conditions: rule.conditions.map((c) => ({
+				field: c.field,
+				negate: c.negate,
+				value: c.field === 'name' ? c.value : (names.get(c.value) ?? null)
+			}))
+		},
 		units: UNIT_CODES,
-		tags: await listTaxonomy(svc, access, 'tag'),
-		categories: await listTaxonomy(svc, access, 'category')
+		tags,
+		categories
 	};
 };
 

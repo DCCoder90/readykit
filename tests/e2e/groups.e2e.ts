@@ -85,10 +85,14 @@ test('rule groups follow the rule', async ({ page }) => {
 	await page.getByLabel('Name', { exact: true }).fill('Gasoline');
 	await page.getByLabel('Show totals in').selectOption('gal');
 	await page.getByLabel('Every item matching a rule').check();
-	await page.getByLabel('Name contains').fill('gas can');
+	await page.getByLabel('Condition 1', { exact: true }).selectOption('name');
+	await page.getByLabel('Text for condition 1').fill('gas can');
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Gasoline');
 	await expect(page.getByTestId('group-total')).toHaveText('26.5 L');
 	await expect(page.getByTestId('group-members')).not.toContainText('Lamp oil');
 	await expect(page.getByLabel('Add to group')).toHaveCount(0);
+	await expect(page.getByTestId('group-rule')).toHaveText(
+		'Items meeting all of: name contains “gas can”'
+	);
 });

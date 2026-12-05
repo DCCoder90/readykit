@@ -504,3 +504,15 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   history entry per item whose tags actually change, with the tags before and after like the item
   form; a tag both added and removed ends up removed. The bulk bar needs JavaScript (selection is
   client state); the item form and the filter work without it.
+- **D-104 · Group rules are a list of conditions, matched all or any.** A rule group stores
+  `{mode: 'all' | 'any', conditions: [{field: 'tag' | 'category' | 'name', negate, value}]}` (1–20
+  conditions; blanks and exact duplicates are dropped) in the existing `groups.rule` JSON text, so
+  there is no migration. The older single-rule shape (`{tag, category, nameContains}`) is still
+  read, as "all" of its criteria, so existing groups and backups resolve unchanged; a group is
+  rewritten in the new shape when next saved. Every tag and category a condition names, "is not"
+  ones included, must be live when the group is saved. Afterwards one in the trash counts as
+  absent: "is X" is false and "is not X" is true until it is restored. An item with no category
+  meets "category is not C". Kit template lines keep the single `MatchRule`. The form posts
+  numbered `rule_kind_<i>` rows (field and "not" in one select) with the value in
+  `rule_tag_<i>`, `rule_category_<i>` or `rule_name_<i>`; without JavaScript every row shows all
+  three value controls plus one blank row, and the kind picks the value.

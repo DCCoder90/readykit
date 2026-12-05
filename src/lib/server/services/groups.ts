@@ -10,7 +10,7 @@ import { assertRead, assertWrite, nowIso, tx, type Access, type Svc } from './co
 import { recordHistory } from './history.ts';
 import { getItem, quantities, type Item } from './items.ts';
 import { subtreeIds, getLocation } from './locations.ts';
-import { matchables, matches, matchRule, parseStoredRule } from './match.ts';
+import { groupRule, matchables, matchesGroup, parseStoredGroupRule } from './match.ts';
 import { assertCategory, assertTags } from './taxonomy.ts';
 import { convert, countableAmount, findUnit, sumByUnit, toSystem } from './units.ts';
 import { addQty, roundQty } from './qty.ts';
@@ -41,9 +41,13 @@ export const groupInput = z
 	.transform((g, ctx) => {
 		let rule = null;
 		if (g.membership === 'rule') {
-			const r = matchRule.safeParse(g.rule ?? {});
+			const r = groupRule.safeParse(g.rule ?? {});
 			if (!r.success) {
-				ctx.addIssue({ code: 'custom', path: ['rule'], message: 'a rule group needs a rule' });
+				ctx.addIssue({
+					code: 'custom',
+					path: ['rule'],
+					message: r.error.issues[0]?.message ?? 'a rule group needs a rule'
+				});
 				return z.NEVER;
 			}
 			rule = r.data;
@@ -82,8 +86,11 @@ export async function listGroups(svc: Svc, access: Access): Promise<Group[]> {
 }
 
 async function validate(svc: Svc, access: Access, data: z.infer<typeof groupInput>) {
-	if (data.rule?.tag) await assertTags(svc, access, [data.rule.tag]);
-	if (data.rule?.category) await assertCategory(svc, access, data.rule.category);
+	const conditions = data.rule?.conditions ?? [];
+	const tagIds = [...new Set(conditions.filter((c) => c.field === 'tag').map((c) => c.value))];
+	if (tagIds.length) await assertTags(svc, access, tagIds);
+	for (const c of new Set(conditions.filter((c) => c.field === 'category').map((c) => c.value)))
+		await assertCategory(svc, access, c);
 }
 
 function columns(data: z.infer<typeof groupInput>) {
@@ -228,7 +235,7 @@ async function membersOf(svc: Svc, access: Access, g: Group): Promise<GroupMembe
 			.where('i.status', '!=', 'retired')
 			.execute();
 	}
-	const rule = parseStoredRule(g.rule);
+	const rule = parseStoredGroupRule(g.rule);
 	if (!rule) return [];
 	const items = await svc.db
 		.selectFrom('items')
@@ -238,7 +245,7 @@ async function membersOf(svc: Svc, access: Access, g: Group): Promise<GroupMembe
 		.where('status', '!=', 'retired')
 		.where('is_kit', '=', 0)
 		.execute();
-	return (await matchables(svc, items)).filter((i) => matches(rule, i));
+	return (await matchables(svc, items)).filter((i) => matchesGroup(rule, i));
 }
 
 /** Manual members that no longer count (retired or in the trash); listed so they can be removed. */

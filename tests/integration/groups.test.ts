@@ -189,6 +189,110 @@ describe('groups', () => {
 		).rejects.toMatchObject({ code: 'validation' });
 	});
 
+	it('rule groups with several conditions: tag A and tag B, not category C; all or any', async () => {
+		const ta = await createTaxonomy(ctx.svc, access, 'tag', { name: 'multi-a' });
+		const tb = await createTaxonomy(ctx.svc, access, 'tag', { name: 'multi-b' });
+		const cc = await createTaxonomy(ctx.svc, access, 'category', { name: 'multi-c' });
+		const both = await createItem(ctx.svc, access, {
+			name: 'Both tags',
+			unit: 'L',
+			quantity: '2',
+			tags: [ta.id, tb.id]
+		});
+		const bothInC = await createItem(ctx.svc, access, {
+			name: 'Both tags in C',
+			unit: 'L',
+			quantity: '3',
+			tags: [ta.id, tb.id],
+			category_id: cc.id
+		});
+		const onlyA = await createItem(ctx.svc, access, {
+			name: 'Only A',
+			unit: 'L',
+			quantity: '5',
+			tags: [ta.id]
+		});
+		const rule = {
+			mode: 'all',
+			conditions: [
+				{ field: 'tag', negate: false, value: ta.id },
+				{ field: 'tag', negate: false, value: tb.id },
+				{ field: 'category', negate: true, value: cc.id }
+			]
+		};
+		const g = await createGroup(ctx.svc, access, {
+			name: 'A and B, not C',
+			display_unit: 'L',
+			membership: 'rule',
+			rule
+		});
+		expect(JSON.parse(g.rule ?? '')).toEqual(rule);
+		let t = await groupTotals(ctx.svc, access, g.id);
+		expect(t.members.map((m) => m.item_id)).toEqual([both.id]);
+		expect(t.total_in_display_unit).toBe(2);
+
+		await updateGroup(ctx.svc, access, g.id, {
+			name: 'A or B',
+			display_unit: 'L',
+			membership: 'rule',
+			rule: { mode: 'any', conditions: rule.conditions.slice(0, 2) }
+		});
+		t = await groupTotals(ctx.svc, access, g.id);
+		expect(t.members.map((m) => m.item_id).sort()).toEqual([both.id, bothInC.id, onlyA.id].sort());
+
+		// every referenced tag and category must exist and be live, "is not" ones included
+		await expect(
+			createGroup(ctx.svc, access, {
+				name: 'x',
+				display_unit: 'L',
+				membership: 'rule',
+				rule: { mode: 'all', conditions: [{ field: 'category', negate: true, value: 'nope' }] }
+			})
+		).rejects.toMatchObject({ code: 'validation' });
+		await deleteTaxonomy(ctx.svc, access, 'tag', tb.id);
+		await expect(
+			createGroup(ctx.svc, access, {
+				name: 'x',
+				display_unit: 'L',
+				membership: 'rule',
+				rule: { mode: 'all', conditions: [{ field: 'tag', negate: true, value: tb.id }] }
+			})
+		).rejects.toMatchObject({ code: 'validation' });
+		await expect(
+			createGroup(ctx.svc, access, {
+				name: 'x',
+				display_unit: 'L',
+				membership: 'rule',
+				rule: { mode: 'all', conditions: [] }
+			})
+		).rejects.toMatchObject({ code: 'validation' });
+	});
+
+	it('rule groups saved in the older single-rule format still resolve', async () => {
+		const t = await createTaxonomy(ctx.svc, access, 'tag', { name: 'legacy' });
+		const it1 = await createItem(ctx.svc, access, {
+			name: 'Legacy jug',
+			unit: 'L',
+			quantity: '1',
+			tags: [t.id]
+		});
+		await createItem(ctx.svc, access, { name: 'Legacy other', unit: 'L', quantity: '1' });
+		const g = await createGroup(ctx.svc, access, {
+			name: 'Legacy',
+			display_unit: 'L',
+			membership: 'manual'
+		});
+		// as stored before 0.4.2
+		await ctx.svc.db
+			.updateTable('groups')
+			.set({ membership: 'rule', rule: JSON.stringify({ tag: t.id, nameContains: 'jug' }) })
+			.where('id', '=', g.id)
+			.execute();
+		expect((await groupTotals(ctx.svc, access, g.id)).members.map((m) => m.item_id)).toEqual([
+			it1.id
+		]);
+	});
+
 	it('validates display unit, target and daily need; edits; viewers read only', async () => {
 		await expect(
 			createGroup(ctx.svc, access, { name: 'x', display_unit: 'buckets', membership: 'manual' })

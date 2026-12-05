@@ -520,6 +520,24 @@ away. Decision D-103.
 Gate (both databases): check 0/0 · lint clean · vitest 584 tests in 78 files · build · e2e 98
 (40 + 40 phone, 9 + 9 desktop, 2 setup).
 
+### 9.10 — Group rules with several conditions (v0.4.2) ✅
+
+| Requirement                                                                                                                            | Where                                 | Tested by                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------- |
+| `groupRule` (all/any, is/is not on tag, category, name; 1–20; reads the old single-rule shape), `matchesGroup`, `parseStoredGroupRule` | `services/match.ts`                   | `unit/match.test.ts`                         |
+| Group create/update validate every referenced tag and category; members from `matchesGroup`                                            | `services/groups.ts`                  | `integration/groups.test.ts` (both DBs)      |
+| Numbered condition rows from the form                                                                                                  | `server/group-form.ts`                | `unit/forms.test.ts`                         |
+| Rule builder: Match all/any, rows with kind + value, add/remove (works without JavaScript)                                             | `components/GroupForm.svelte`         | e2e `groups.e2e.ts`, `desktop/groups.e2e.ts` |
+| Readable rule summary on the group page                                                                                                | `routes/c/[cid]/groups/[gid]/+page.*` | e2e `desktop/groups.e2e.ts`                  |
+| Version 0.4.2                                                                                                                          | `package.json`, `package-lock.json`   | by hand                                      |
+
+Notes: no schema change; kit template lines are unchanged. The kind select is labelled
+"Condition ‹n›", a substring of the value labels ("Tag for condition ‹n›"), so tests match it with
+`exact: true`. Decision D-104.
+
+Gate (both databases): check 0/0 · lint clean · vitest 594 tests in 78 files · build · e2e 100
+(40 + 40 phone, 10 + 10 desktop, 2 setup).
+
 ### Phase 9 summary
 
 - 8 sub-phases (9.1–9.8), each committed after a passing gate. Two additive migrations:

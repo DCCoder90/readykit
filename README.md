@@ -29,7 +29,9 @@ offline.
 - **Quick find** (`Ctrl K`) for items, barcodes, places and pages.
 - **Appearance:** light, dark or system theme, an accent colour, compact or comfortable density,
   and your own sidebar order, pinned pages and start page.
-- **Groups** add up the same kind of thing across items ("drinking water: 84 L").
+- **Groups** add up the same kind of thing across items ("drinking water: 84 L"), either picked
+  by hand or by rule: several conditions on tags, category and name, each "is" or "is not",
+  where items must meet all or any of them.
 - **Reminders** by calendar feed (iCal), webhook, [ntfy](https://ntfy.sh) or
   [Apprise](https://github.com/caronc/apprise).
 - **Barcodes**: scan with the phone camera or from a photo; an optional product lookup on

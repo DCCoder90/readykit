@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rows } from '#lib/server/forms.ts';
 import { templateFromForm } from '#lib/server/template-form.ts';
+import { groupFromForm } from '#lib/server/group-form.ts';
 
 const fd = (pairs: [string, string][]) => {
 	const f = new FormData();
@@ -51,5 +52,39 @@ describe('form rows', () => {
 			{ label: 'A', required_qty: '2', match: { tag: '', category: '', nameContains: '' } },
 			{ label: 'B', required_qty: '1', match: { tag: 'tag-y', category: '', nameContains: 'b' } }
 		]);
+	});
+});
+
+describe('group form', () => {
+	it('reads numbered condition rows, taking the value the kind names and skipping blanks', () => {
+		const fd = new FormData();
+		fd.set('membership', 'rule');
+		fd.set('rule_mode', 'any');
+		// row 0: tag is (other controls posted too, without JavaScript)
+		fd.set('rule_kind_0', 'tag');
+		fd.set('rule_tag_0', 't-a');
+		fd.set('rule_category_0', 'cat-x');
+		fd.set('rule_name_0', 'ignored');
+		// row 1: blank
+		fd.set('rule_kind_1', 'tag');
+		fd.set('rule_tag_1', '');
+		// row 2: category is not
+		fd.set('rule_kind_2', 'category_not');
+		fd.set('rule_category_2', 'cat-c');
+		// row 3: name does not contain
+		fd.set('rule_kind_3', 'name_not');
+		fd.set('rule_name_3', '  spare ');
+		// row 4: unknown kind
+		fd.set('rule_kind_4', 'colour');
+		fd.set('rule_name_4', 'red');
+		expect(groupFromForm(fd).rule).toEqual({
+			mode: 'any',
+			conditions: [
+				{ field: 'tag', negate: false, value: 't-a' },
+				{ field: 'category', negate: true, value: 'cat-c' },
+				{ field: 'name', negate: true, value: 'spare' }
+			]
+		});
+		expect(groupFromForm(new FormData()).rule).toEqual({ mode: 'all', conditions: [] });
 	});
 });
