@@ -1,10 +1,4 @@
-import { api, jsonBody } from '#lib/server/api.ts';
-import { recordInspection } from '#lib/server/services/inspections.ts';
-import type { RequestEvent, RequestHandler } from './$types';
+import { pointInspections } from '#lib/server/api-handlers.ts';
 
-/** Record an inspection of a point; the response has the point's new next_due. */
-export const POST: RequestHandler = api<RequestEvent>(
-	async (event, access) =>
-		recordInspection(event.locals.app.svc, access, event.params.pid, await jsonBody(event.request)),
-	201
-);
+/** Collection-bound keys only; account-wide keys use /api/v1/collections/{cid}/… (D-107). */
+export const POST = pointInspections.POST;

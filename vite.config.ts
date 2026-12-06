@@ -26,7 +26,9 @@ export default defineConfig({
 			adapter: adapter({ out: 'build', precompress: true }),
 			serviceWorker: { register: true },
 			// only /offline is prerendered; it must not crawl into server-rendered pages
-			prerender: { crawl: false }
+			prerender: { crawl: false },
+			// the same origin check runs in hooks.server.ts, minus the token-only /api/v1 (D-107)
+			csrf: { trustedOrigins: ['*'] }
 		}),
 		paraglideVitePlugin({
 			project: './project.inlang',

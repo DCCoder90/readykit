@@ -10,6 +10,7 @@ import { backgroundAppUrl } from '#lib/server/config.ts';
 import { applyLogLevel } from '#lib/server/log.ts';
 import { startScheduler } from '#lib/server/scheduler.ts';
 import { bodyLimitFor, limitBody } from '#lib/server/body-limit.ts';
+import { csrfForbidden, isCsrfForbidden } from '#lib/server/csrf.ts';
 import { DEFAULT_PREFS, htmlAttrs, parsePrefs } from '#lib/prefs.ts';
 
 const appPromise = () => initApp({ authPlugins: [sveltekitCookies(getRequestEvent)] });
@@ -62,6 +63,12 @@ const handleApp: Handle = async ({ event, resolve }) => {
 	return svelteKitHandler({ event, resolve, auth: app.auth, building });
 };
 
+// SvelteKit's origin check is off (vite.config.ts); this one spares the token-only /api/v1 (D-107)
+const handleCsrf: Handle = ({ event, resolve }) =>
+	!building && isCsrfForbidden(event.request, event.url)
+		? csrfForbidden(event.request)
+		: resolve(event);
+
 const handleBodyLimit: Handle = async ({ event, resolve }) => {
 	if (building || event.request.method === 'GET' || event.request.method === 'HEAD')
 		return resolve(event);
@@ -90,7 +97,7 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		);
 	});
 
-export const handle: Handle = sequence(handleBodyLimit, handleApp, handleParaglide);
+export const handle: Handle = sequence(handleCsrf, handleBodyLimit, handleApp, handleParaglide);
 
 export const handleError: HandleServerError = (input) => {
 	if (input.kind === 'app') return input.error;

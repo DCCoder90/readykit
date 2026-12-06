@@ -102,6 +102,26 @@
 		</div>
 	{/if}
 	<ul class="list" data-testid="tokens">
+		{#each data.accountTokens as t (t.id)}
+			<li>
+				<div>
+					<strong>{t.name}</strong>
+					<span class="small muted">{m.token_all_collections()} · {scopeLabel(t.scope)}</span>
+					<div class="small muted">
+						{t.last_used_at
+							? m.token_last_used({ when: fmtDateTime(t.last_used_at) })
+							: m.token_never_used()}
+					</div>
+				</div>
+				<form method="post" action="?/revokeToken" use:enhance>
+					<input type="hidden" name="collection_id" value="all" />
+					<input type="hidden" name="id" value={t.id} />
+					<button type="submit" class="danger" aria-label={m.token_revoke_label({ name: t.name })}>
+						{m.token_revoke()}
+					</button>
+				</form>
+			</li>
+		{/each}
 		{#each data.collections as c (c.id)}
 			{#each c.tokens as t (t.id)}
 				<li>
@@ -135,6 +155,7 @@
 				<label for="t-collection">{m.token_collection()}</label>
 				<select id="t-collection" name="collection_id">
 					{#each data.collections as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+					<option value="all">{m.token_all_collections()}</option>
 				</select>
 			</div>
 			<div class="field">

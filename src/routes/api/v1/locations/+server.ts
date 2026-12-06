@@ -1,8 +1,4 @@
-import { api } from '#lib/server/api.ts';
-import { locationTree } from '#lib/server/services/locations.ts';
-import type { RequestHandler } from './$types';
+import { locations } from '#lib/server/api-handlers.ts';
 
-/** The location tree. */
-export const GET: RequestHandler = api(async (event, access) => ({
-	locations: await locationTree(event.locals.app.svc, access)
-}));
+/** Collection-bound keys only; account-wide keys use /api/v1/collections/{cid}/… (D-107). */
+export const GET = locations.GET;

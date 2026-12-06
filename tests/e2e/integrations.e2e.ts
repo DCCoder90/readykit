@@ -175,3 +175,43 @@ test('notifiers: add a webhook, send a test to a local receiver, see failures', 
 		server.close();
 	}
 });
+
+test('an account-wide key: list collections, then create, patch and trash an item by API', async ({
+	page,
+	request
+}) => {
+	await signUp(page);
+	const home = await createCollection(page, 'Key home');
+	const cabin = await createCollection(page, 'Key cabin');
+	const key = await newToken(page, 'All my collections', 'everywhere', 'Read and write');
+	await expect(page.getByTestId('tokens')).toContainText('All my collections');
+	const auth = { authorization: `Bearer ${key}` };
+
+	const cols = (await (await request.get('/api/v1/collections', { headers: auth })).json()) as {
+		collections: { id: string }[];
+	};
+	expect(cols.collections.map((c) => c.id).sort()).toEqual([home, cabin].sort());
+	// the older paths need a single-collection key
+	expect((await request.get('/api/v1/items', { headers: auth })).status()).toBe(400);
+
+	const created = await request.post(`/api/v1/collections/${cabin}/items`, {
+		headers: auth,
+		data: { name: 'Lantern', location: 'Porch / Hook', quantity: 2, create_missing: true }
+	});
+	expect(created.status()).toBe(201);
+	const id = ((await created.json()) as { item: { id: string } }).item.id;
+	const patched = await request.patch(`/api/v1/collections/${cabin}/items/${id}`, {
+		headers: auth,
+		data: { notes: 'needs a mantle' }
+	});
+	expect(await patched.json()).toMatchObject({ item: { quantity: 2, notes: 'needs a mantle' } });
+	await go(page, `/c/${cabin}/items/${id}`);
+	await expect(page.getByTestId('item-qty')).toHaveText('2 ea');
+	await expect(page.getByRole('paragraph').filter({ hasText: 'needs a mantle' })).toBeVisible();
+
+	const del = await request.delete(`/api/v1/collections/${cabin}/items/${id}`, { headers: auth });
+	expect(del.status()).toBe(200);
+	expect(
+		(await request.get(`/api/v1/collections/${cabin}/items/${id}`, { headers: auth })).status()
+	).toBe(404);
+});

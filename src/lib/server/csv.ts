@@ -10,6 +10,8 @@ export type CsvValue = string | number | boolean | null | undefined;
 
 const RISKY = /^[=+\-@\t\r]/;
 const NEEDS_QUOTES = /[",\r\n]/;
+/** A cell the formula guard prefixed with an apostrophe (see `csvField`). */
+const GUARDED = /^'[=+\-@\t\r]/;
 
 export const BOM = '\uFEFF';
 
@@ -21,6 +23,47 @@ export function csvField(v: CsvValue): string {
 	let s = v;
 	if (RISKY.test(s)) s = `'${s}`;
 	return NEEDS_QUOTES.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+/**
+ * Reads CSV text (RFC 4180): a leading BOM is dropped, lines end in CRLF or LF, quoted fields may
+ * hold commas, doubled quotes and line breaks. Fully empty lines are skipped. Undoes the export's
+ * formula guard: a cell `'=…` (or `'+ '- '@`) reads back as `=…`, so an export round-trips.
+ * Throws on an unterminated quote.
+ */
+export function parseCsv(text: string): string[][] {
+	const src = text.startsWith(BOM) ? text.slice(1) : text;
+	const rows: string[][] = [];
+	let row: string[] = [];
+	let field = '';
+	let quoted = false;
+	const endField = () => {
+		row.push(GUARDED.test(field) ? field.slice(1) : field);
+		field = '';
+	};
+	const endRow = () => {
+		endField();
+		if (row.length > 1 || row[0] !== '') rows.push(row);
+		row = [];
+	};
+	for (let i = 0; i < src.length; i++) {
+		const c = src[i];
+		if (quoted) {
+			if (c !== '"') field += c;
+			else if (src[i + 1] === '"') {
+				field += '"';
+				i++;
+			} else quoted = false;
+		} else if (c === '"' && field === '') quoted = true;
+		else if (c === ',') endField();
+		else if (c === '\n' || c === '\r') {
+			if (c === '\r' && src[i + 1] === '\n') i++;
+			endRow();
+		} else field += c;
+	}
+	if (quoted) throw new Error('unterminated quoted field');
+	if (field !== '' || row.length) endRow();
+	return rows;
 }
 
 /** A whole file: BOM, header row, data rows, each line ending in CRLF. */

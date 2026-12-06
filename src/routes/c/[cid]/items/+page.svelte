@@ -109,7 +109,14 @@
 <main class="page wide">
 	<div class="row spread">
 		<h1>{m.nav_items()}</h1>
-		{#if data.canWrite}<a class="btn primary" href="{base}/items/new">{m.item_add()}</a>{/if}
+		{#if data.canWrite}
+			<span class="row">
+				<a class="btn" href="{base}/items/import" data-testid="import-csv">
+					{m.items_import_csv()}
+				</a>
+				<a class="btn primary" href="{base}/items/new">{m.item_add()}</a>
+			</span>
+		{/if}
 	</div>
 	<form method="get" class="card stack toolbar" role="search">
 		<div class="searchrow">

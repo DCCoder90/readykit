@@ -556,6 +556,25 @@ scopes the per-check one to the `points` list. Decisions D-105 and D-106.
 Gate (both databases): check 0/0 · lint clean · vitest 603 tests in 78 files · build · e2e 104
 (40 + 40 phone, 11 + 11 desktop, 2 setup).
 
+### 9.12 — CSV import, write API, account-wide keys (v0.6.0) ✅
+
+| Requirement                                                                                                                      | Where                                                                                                  | Tested by                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Migration `0005_account_tokens` (nullable collection, table rebuild); backup upgrader                                            | `db/migrations/0005_account_tokens.ts`, `services/backup.ts`                                           | `integration/migrations.test.ts` (both DBs)                                           |
+| Account-wide keys: principal, `accessFor`, create/list/revoke; Settings choice "All my collections"                              | `services/tokens.ts`, `server/api.ts`, `settings/`                                                     | `integration/api-v1.test.ts`, `integration/tokens.test.ts`, e2e `integrations.e2e.ts` |
+| `/api/v1/collections/{cid}/…` tree, `/collections`, older paths kept for bound keys                                              | `server/api-handlers.ts`, `routes/api/v1/**`                                                           | `integration/api-v1.test.ts`, `unit/openapi.test.ts`                                  |
+| Write endpoints: items, batches, points, inspections, locations, categories, tags, shopping; PATCH partial; names in item bodies | `server/api-handlers.ts`, `services/items.ts` (`patchItem`), `services/import.ts` (`resolveItemNames`) | `integration/api-v1.test.ts`                                                          |
+| CSV parser (RFC 4180, undoes the formula guard)                                                                                  | `server/csv.ts`                                                                                        | `unit/csv.test.ts`                                                                    |
+| Import service: plan, apply in one transaction, matching, references, unchanged rows                                             | `services/import.ts`                                                                                   | `integration/import.test.ts` (both DBs)                                               |
+| Import page with preview, template download; `notes` in the export; 5 MB body limit                                              | `items/import/`, `items/export.csv`, `server/body-limit.ts`                                            | e2e `desktop/import.e2e.ts`                                                           |
+| OpenAPI: both trees from one table, request schemas                                                                              | `server/openapi.ts`                                                                                    | `unit/openapi.test.ts`                                                                |
+| Version 0.6.0                                                                                                                    | `package.json`, `package-lock.json`                                                                    | by hand                                                                               |
+
+Decisions D-107 to D-109.
+
+Gate (both databases): check 0/0 · lint clean · vitest 650 tests in 83 files · coverage (lines)
+94.6% · build · e2e 108 (41 + 41 phone, 12 + 12 desktop, 2 setup).
+
 ### Phase 9 summary
 
 - 8 sub-phases (9.1–9.8), each committed after a passing gate. Two additive migrations:

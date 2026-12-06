@@ -1,8 +1,4 @@
-import { api } from '#lib/server/api.ts';
-import { allGroupTotals } from '#lib/server/services/groups.ts';
-import type { RequestHandler } from './$types';
+import { groups } from '#lib/server/api-handlers.ts';
 
-/** Every group with its totals, target progress and days of supply. */
-export const GET: RequestHandler = api(async (event, access) => ({
-	groups: await allGroupTotals(event.locals.app.svc, access)
-}));
+/** Collection-bound keys only; account-wide keys use /api/v1/collections/{cid}/… (D-107). */
+export const GET = groups.GET;

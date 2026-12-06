@@ -38,7 +38,9 @@ offline.
   [Apprise](https://github.com/caronc/apprise).
 - **Barcodes**: scan with the phone camera or from a photo; an optional product lookup on
   [Open Food Facts](https://world.openfoodfacts.org) fills in new items.
-- **REST API** with per-collection tokens, documented with OpenAPI.
+- **CSV import** to add or update many items at once, with a preview before anything is saved.
+- **REST API** to read and change items, batches, checks, locations, categories, tags and the
+  shopping list, with keys for one collection or all of yours, documented with OpenAPI.
 - **Single sign-on** with any OpenID Connect provider (optional).
 - **Backup and restore** of everything (data and files) as one file, across SQLite and PostgreSQL
   in either direction.
@@ -269,6 +271,14 @@ ntfy and Apprise get a short Markdown version of the same digest.
   what needs attention, then **Export CSV** to download exactly that list. Values that a
   spreadsheet would run as a formula are escaped. **Save view** keeps the current filters and sort
   in the sidebar's **Views** group (they are yours alone, per collection).
+- **CSV import.** **Import CSV** on the items list takes a file (or pasted text) with the export's
+  columns; only `name` is required. **Download a template** for a starting file. A row that
+  matches an item, by `id` or by name and location, updates it (only the columns in the file
+  change); other rows create items, and missing locations (a path like `House / Basement`),
+  categories and tags are created. The preview shows what each row will do, and nothing is saved
+  until you press **Import**; a row with an error blocks the whole import. `in_kit` puts an item
+  inside a kit, and for a batched item `quantity` plus `expiry` (YYYY-MM-DD) become its first
+  batch. Importing the same file again changes nothing.
 - **Tags.** Type in the item form's **Tags** field: suggestions appear as you type, Enter or a
   comma adds one, and a name that does not exist yet becomes a new tag when you save (names match
   regardless of case and accents, so "cafe" reuses "Café"). Choosing several tags in the items
@@ -298,19 +308,30 @@ JavaScript the same buttons lead to the items list.
 
 ## REST API
 
-Create a token under **Settings › API tokens**. A token belongs to one collection, is either **read
-only** or **read and write**, and can never do more than you can. It is shown once; only a hash is
-stored.
+Create a key under **Settings › API tokens**. A key opens **one collection** or **all of your
+collections**, is either **read only** or **read and write**, and can never do more than your role
+in a collection allows. It is shown once; only a hash is stored.
 
 ```sh
-curl -H "Authorization: Bearer rk_…" "https://ready.example.com/api/v1/items?status=active"
+# which collections the key opens
+curl -H "Authorization: Bearer rk_…" https://ready.example.com/api/v1/collections
+# create an item (names instead of ids; create_missing makes the category and location path)
+curl -H "Authorization: Bearer rk_…" -H "Content-Type: application/json" \
+  -d '{"name":"Water jug","quantity":4,"unit":"gal","consumable":true,"category":"Water","location":"House / Pantry","create_missing":true}' \
+  https://ready.example.com/api/v1/collections/<cid>/items
+# import a CSV (dry run first)
+curl -H "Authorization: Bearer rk_…" -H "Content-Type: text/csv" --data-binary @items.csv \
+  "https://ready.example.com/api/v1/collections/<cid>/import?dry_run=1"
 ```
 
-The OpenAPI 3.1 description is at `/api/v1/openapi.json`. Endpoints: `me`, `items` (with
-filters), `items/{id}`, `items/{id}/use`, `items/{id}/batches`, `items/{id}/restock`,
-`points/{id}/inspections`, `locations`, `kits`, `groups`, `shopping`, `upcoming`, and `stats`
-(collection metrics: `?days=30|90|365&horizon=1–365&include=counts,kits,…`). Errors are JSON:
-`{ "error": "<code>", "message": "…" }`. The API accepts tokens only, not browser sessions.
+The OpenAPI 3.1 description is at `/api/v1/openapi.json`. Under `/collections/{cid}`:
+`items` (list with filters, create), `items/{id}` (get, PATCH, DELETE to the trash),
+`items/{id}/restore`, `use`, `restock`, `inspect`, `batches` and `points`;
+`batches/{id}` and `points/{id}` (PATCH, DELETE), `points/{id}/inspections`; `locations`,
+`categories` and `tags` with their `/{id}`; `shopping` and `shopping/{id}`; `kits`,
+`groups`, `upcoming`, `stats` and `import`. PATCH changes only the fields sent. A key for one
+collection also works on the older paths without `/collections/{cid}`. Errors are JSON:
+`{ "error": "<code>", "message": "…" }`. The API accepts keys only, not browser sessions.
 
 ## QR labels
 

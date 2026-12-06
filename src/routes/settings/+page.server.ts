@@ -2,9 +2,13 @@ import { fail } from '@sveltejs/kit';
 import { listCollectionsForUser } from '#lib/server/services/collections.ts';
 import { loadAccess } from '#lib/server/services/context.ts';
 import {
+	ALL_COLLECTIONS,
 	calendarTokenInfo,
+	createAccountToken,
 	createToken,
+	listAccountTokens,
 	listTokens,
+	revokeAccountToken,
 	resetCalendarToken,
 	revokeCalendarToken,
 	revokeToken
@@ -26,6 +30,7 @@ export const load: PageServerLoad = async (event) => {
 			};
 		})
 	);
+	const accountTokens = await listAccountTokens(svc, me.id);
 	const oidc = event.locals.app.config.oidc;
 	const linked = oidc
 		? !!(await svc.db
@@ -39,6 +44,7 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		me,
 		collections,
+		accountTokens,
 		origin: event.locals.app.config.appUrl ?? event.url.origin,
 		sso: oidc
 			? {
@@ -74,15 +80,21 @@ export const actions: Actions = {
 	},
 	createToken: async (event) => {
 		const fd = await event.request.formData();
+		const svc = event.locals.app.svc;
 		const r = await act(async () =>
-			createToken(event.locals.app.svc, await chosen(event, fd), formObject(fd))
+			field(fd, 'collection_id') === ALL_COLLECTIONS
+				? createAccountToken(svc, requireUser(event).id, formObject(fd))
+				: createToken(svc, await chosen(event, fd), formObject(fd))
 		);
 		return r.ok ? { newToken: { token: r.value.token, name: r.value.view.name } } : r.failure;
 	},
 	revokeToken: async (event) => {
 		const fd = await event.request.formData();
+		const svc = event.locals.app.svc;
 		const r = await act(async () =>
-			revokeToken(event.locals.app.svc, await chosen(event, fd), field(fd, 'id'))
+			field(fd, 'collection_id') === ALL_COLLECTIONS
+				? revokeAccountToken(svc, requireUser(event).id, field(fd, 'id'))
+				: revokeToken(svc, await chosen(event, fd), field(fd, 'id'))
 		);
 		return r.ok ? { revoked: true } : r.failure;
 	},

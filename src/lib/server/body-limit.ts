@@ -11,6 +11,9 @@ const MULTIPART_OVERHEAD = 256 * 1024;
 
 export const RESTORE_PATH = '/admin/restore/upload';
 const UPLOAD_PATH = /^\/c\/[^/]+\/attachments\/?$/;
+/** CSV imports: the web page and the API (D-108) */
+export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+const IMPORT_PATH = /^(\/c\/[^/]+\/items\/import|\/api\/v1\/collections\/[^/]+\/import)\/?$/;
 
 export function bodyLimitFor(
 	pathname: string,
@@ -18,6 +21,7 @@ export function bodyLimitFor(
 ): number {
 	if (UPLOAD_PATH.test(pathname)) return limits.uploadMaxBytes + MULTIPART_OVERHEAD;
 	if (pathname === RESTORE_PATH) return limits.restoreMaxBytes;
+	if (IMPORT_PATH.test(pathname)) return IMPORT_MAX_BYTES;
 	return FORM_MAX_BYTES;
 }
 

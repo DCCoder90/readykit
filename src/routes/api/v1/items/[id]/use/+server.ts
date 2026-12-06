@@ -1,16 +1,4 @@
-import { api, jsonBody } from '#lib/server/api.ts';
-import { useItem } from '#lib/server/services/usage.ts';
-import type { RequestEvent, RequestHandler } from './$types';
+import { itemUse } from '#lib/server/api-handlers.ts';
 
-/** Record a Use. Batched items need `lines: [{ batch_id, quantity }]`; simple items `quantity`. */
-export const POST: RequestHandler = api<RequestEvent>(
-	async (event, access) => ({
-		usage: await useItem(
-			event.locals.app.svc,
-			access,
-			event.params.id,
-			await jsonBody(event.request)
-		)
-	}),
-	201
-);
+/** Collection-bound keys only; account-wide keys use /api/v1/collections/{cid}/… (D-107). */
+export const POST = itemUse.POST;

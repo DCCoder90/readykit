@@ -152,7 +152,9 @@ export const BACKUP_UPGRADES: Record<string, Upgrader> = {
 						: 0)
 			}))
 		};
-	}
+	},
+	// api_tokens.collection_id became nullable: existing rows keep their collection
+	'0005_account_tokens': (t) => t
 };
 
 /** Rows of a backup made at `from`, brought forward to the current schema. */

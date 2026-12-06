@@ -1,8 +1,4 @@
-import { api } from '#lib/server/api.ts';
-import { allKitStatuses } from '#lib/server/services/kits.ts';
-import type { RequestHandler } from './$types';
+import { kits } from '#lib/server/api-handlers.ts';
 
-/** Every kit with its status (ok, due, incomplete, expired). */
-export const GET: RequestHandler = api(async (event, access) => ({
-	kits: await allKitStatuses(event.locals.app.svc, access)
-}));
+/** Collection-bound keys only; account-wide keys use /api/v1/collections/{cid}/… (D-107). */
+export const GET = kits.GET;

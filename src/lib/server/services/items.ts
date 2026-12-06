@@ -201,7 +201,61 @@ const formTags = (s: Svc, access: Access, data: { tags: string[]; tags_text?: st
 		create: true
 	});
 
-async function tagIdsOf(svc: Svc, itemId: string): Promise<string[]> {
+/** An item's current values as `itemInput` (the base a partial update is laid over, D-109). */
+export function itemInputFromRow(row: Item, tagIds: string[]): Record<string, unknown> {
+	return {
+		name: row.name,
+		purpose: row.purpose,
+		notes: row.notes,
+		category_id: row.category_id,
+		location_id: row.location_id,
+		parent_item_id: row.parent_item_id,
+		unit: row.unit,
+		size_amount: row.size_amount,
+		size_unit: row.size_unit,
+		tracking: row.tracking,
+		quantity: row.quantity,
+		min_quantity: row.min_quantity,
+		rotate_window_days: row.rotate_window_days,
+		status: row.status,
+		restock_flag: !!row.restock_flag,
+		restock_reason: row.restock_reason,
+		needs_first_test: !!row.needs_first_test,
+		is_kit: !!row.is_kit,
+		kit_template_id: row.kit_template_id,
+		consumable: !!row.consumable,
+		tags: tagIds
+	};
+}
+
+/** The keys a partial update may set (anything else in the body is ignored). */
+const PATCHABLE = new Set(Object.keys(itemInput.shape));
+
+/**
+ * A partial update (API PATCH, CSV import): keys present in `patch` replace the current values,
+ * everything else stays as it is, including a simple item's quantity (D-109).
+ */
+export async function patchItem(
+	svc: Svc,
+	access: Access,
+	id: string,
+	patch: Record<string, unknown>
+): Promise<Item> {
+	assertWrite(access);
+	return tx(svc, async (s) => {
+		const before = await getItem(s, access, id);
+		const base = itemInputFromRow(before, await tagIdsOf(s, id));
+		for (const [k, v] of Object.entries(patch)) if (PATCHABLE.has(k)) base[k] = v;
+		// moving into a location takes it out of its kit, and the other way round
+		if ('location_id' in patch && patch.location_id && !('parent_item_id' in patch))
+			base.parent_item_id = null;
+		if ('parent_item_id' in patch && patch.parent_item_id && !('location_id' in patch))
+			base.location_id = null;
+		return updateItem(s, access, id, base);
+	});
+}
+
+export async function tagIdsOf(svc: Svc, itemId: string): Promise<string[]> {
 	return (
 		await svc.db
 			.selectFrom('item_tags')

@@ -1,17 +1,31 @@
 /**
  * /api/v1 plumbing: Bearer-token authentication and JSON error mapping. Session cookies are NOT
  * accepted here, so the API needs no CSRF protection and a token's scope always applies (D-72).
+ * Collection routes live under /api/v1/collections/{cid}/…; the older paths without `{cid}` work
+ * for collection-bound keys only (D-107).
  */
 import { json, type RequestEvent } from '@sveltejs/kit';
 import { AppError } from './errors.ts';
 import type { Access } from './services/context.ts';
-import { authenticateToken } from './services/tokens.ts';
+import { accessFor, authenticateApiToken, type TokenPrincipal } from './services/tokens.ts';
 
-export async function apiAccess(event: Pick<RequestEvent, 'request' | 'locals'>): Promise<Access> {
+type ApiEvent = Pick<RequestEvent, 'request' | 'locals'> & {
+	params?: Partial<Record<string, string>>;
+};
+
+/** The presented key's principal, or `unauthorized`. */
+export async function apiPrincipal(
+	event: Pick<RequestEvent, 'request' | 'locals'>
+): Promise<TokenPrincipal> {
 	const header = event.request.headers.get('authorization') ?? '';
 	const m = /^Bearer\s+(\S+)$/i.exec(header);
 	if (!m) throw new AppError('unauthorized', 'missing bearer token');
-	return authenticateToken(event.locals.app.svc, m[1], 'api');
+	return authenticateApiToken(event.locals.app.svc, m[1]);
+}
+
+/** Access in the route's collection (`params.cid`), or the key's own collection on older paths. */
+export async function apiAccess(event: ApiEvent): Promise<Access> {
+	return accessFor(event.locals.app.svc, await apiPrincipal(event), event.params?.cid);
 }
 
 export function apiError(e: unknown): Response {
@@ -44,15 +58,28 @@ export async function jsonBody(request: Request): Promise<Record<string, unknown
 
 type Handler<E extends RequestEvent> = (event: E, access: Access) => Promise<unknown>;
 
+const JSON_HEADERS = { 'cache-control': 'no-store' };
+
 /** Wraps an endpoint: authenticates, runs, returns JSON (`status` for success, default 200). */
 export function api<E extends RequestEvent>(fn: Handler<E>, status = 200) {
 	return async (event: E): Promise<Response> => {
 		try {
 			const access = await apiAccess(event);
-			return json(await fn(event, access), {
-				status,
-				headers: { 'cache-control': 'no-store' }
-			});
+			return json(await fn(event, access), { status, headers: JSON_HEADERS });
+		} catch (e) {
+			return apiError(e);
+		}
+	};
+}
+
+/** Like `api`, for routes about the key's owner rather than one collection (/me, /collections). */
+export function apiUser<E extends RequestEvent>(
+	fn: (event: E, principal: TokenPrincipal) => Promise<unknown>
+) {
+	return async (event: E): Promise<Response> => {
+		try {
+			const principal = await apiPrincipal(event);
+			return json(await fn(event, principal), { headers: JSON_HEADERS });
 		} catch (e) {
 			return apiError(e);
 		}

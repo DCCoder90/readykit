@@ -276,4 +276,69 @@ describe(`migrations on ${testDbKind()}`, () => {
 			await d.destroy();
 		}
 	});
+	it('0005 rebuilds api_tokens with a nullable collection, keeping existing tokens', async () => {
+		const d = await createTestDatabase({ migrate: false });
+		try {
+			const migrator = new Migrator({
+				db: d.db,
+				provider: { getMigrations: () => Promise.resolve(migrations) }
+			});
+			expect((await migrator.migrateTo('0004_item_consumable')).error).toBeUndefined();
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows shaped for schema 0004
+			const db = d.db as unknown as Kysely<any>;
+			const now = '2026-12-06T12:00:00.000Z';
+			await db
+				.insertInto('users')
+				.values({
+					id: 'u1',
+					name: 'Ann',
+					email: 'ann@example.test',
+					email_verified: 0,
+					image: null,
+					unit_system: 'metric',
+					is_instance_admin: 0,
+					prefs: '{}',
+					created_at: now,
+					updated_at: now
+				})
+				.execute();
+			await db
+				.insertInto('collections')
+				.values({
+					id: 'c1',
+					name: 'Home',
+					timezone: 'UTC',
+					default_unit_system: 'metric',
+					digest_time: '07:00',
+					digest_days: 14,
+					created_at: now,
+					updated_at: now
+				})
+				.execute();
+			const token = (id: string, collection: string | null) => ({
+				id,
+				user_id: 'u1',
+				collection_id: collection,
+				name: id,
+				token_hash: `hash-${id}`,
+				scope: 'read' as const,
+				last_used_at: null,
+				created_at: now,
+				revoked_at: null
+			});
+			await db.insertInto('api_tokens').values(token('t1', 'c1')).execute();
+			await migrateToLatest(d.db);
+			const rows = await d.db.selectFrom('api_tokens').selectAll().execute();
+			expect(rows).toEqual([token('t1', 'c1')]);
+			await d.db.insertInto('api_tokens').values(token('t2', null)).execute();
+			await expect(
+				d.db
+					.insertInto('api_tokens')
+					.values({ ...token('t3', null), token_hash: 'hash-t2' })
+					.execute()
+			).rejects.toThrow();
+		} finally {
+			await d.destroy();
+		}
+	});
 });

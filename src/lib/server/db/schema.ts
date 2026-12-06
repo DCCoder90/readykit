@@ -287,7 +287,8 @@ export type TokenScope = 'read' | 'write' | 'ical';
 export interface ApiTokensTable {
 	id: string;
 	user_id: string;
-	collection_id: string;
+	/** null = an account-wide key, usable in every collection its owner belongs to (D-107) */
+	collection_id: string | null;
 	name: string;
 	token_hash: string;
 	scope: TokenScope;

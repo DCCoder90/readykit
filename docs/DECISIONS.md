@@ -534,3 +534,38 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   done early counts as done (`recordInspection` as before: last done moves, next due is computed
   from it). Choosing the point, creating the general one and recording the inspection happen in
   one transaction, and the form is validated first, so a refused form creates nothing.
+- **D-107 · Account-wide keys and the /collections/{cid} tree.** An API key is either bound to
+  one collection (as before) or account-wide (`api_tokens.collection_id` null, migration
+  `0005_account_tokens`, a portable table rebuild because neither Kysely nor SQLite drops NOT
+  NULL in place). Either kind is capped by its owner's role in each collection (D-71), and leaving
+  a collection closes only that one. Collection endpoints live under
+  `/api/v1/collections/{cid}/…`; `GET /collections` lists what a key opens and `/me` says
+  whether it is account-wide. A bound key on another `{cid}` is 404. The older paths without
+  `{cid}` stay, with the methods they had, for bound keys only (an account-wide key there gets
+  400 pointing at the new tree); the OpenAPI document marks them deprecated. Both trees re-export
+  the same handlers (`server/api-handlers.ts`), and the document builds both from one table, so
+  they cannot drift. Account-wide keys are made and revoked from a session only, like all keys. SvelteKit's own CSRF origin check refused body-less API writes (a `DELETE` from
+  curl has no Content-Type, which SvelteKit treats as a form), so it is turned off
+  (`csrf.trustedOrigins: ['*']`) and the same check runs in `hooks.server.ts` for every path
+  except `/api/v1`, which takes Bearer keys only and never cookies (D-72).
+- **D-108 · CSV import.** Items → **Import CSV** (writers) and `POST /collections/{cid}/import`
+  (`text/csv` or JSON `{ rows }`, `?dry_run=1`) share one service. Columns are the export's,
+  plus `notes` (now also exported) and `expiry` (import only). A row matches by `id` (which
+  must exist in the collection) or else by name and place (location path or `in_kit`), ignoring
+  case; with no place columns, by name alone. More than one match, or two rows for the same item,
+  is an error. Only the columns present change an existing item, and an empty cell in a present
+  column clears it. Missing locations (the whole path, as areas), categories and tags are created.
+  A kit named in `in_kit` must exist or be created by an earlier row. A batched item's
+  `quantity` and `expiry` become its first batch when it is created and are ignored (with a
+  note) on update, because batches are edited one by one. Rows that would change nothing are
+  "unchanged" and not written, so importing a file twice, or an export straight back, adds no
+  history. The page previews first and sends the text back in a hidden field (nothing is stored
+  server-side); applying re-plans and refuses if any row has an error, then writes every row in
+  one transaction. At most 5,000 rows; the import routes accept bodies up to 5 MB.
+- **D-109 · PATCH is partial.** API updates (items, batches, points, locations, categories, tags)
+  lay the body's keys over the current values and save through the usual service, so validation
+  and history are unchanged and a simple item's quantity survives an update that does not send it.
+  Moving an item into a location takes it out of its kit and the other way round. Item create and
+  update also take names: `category`, `location` (a path) and `in_kit`; unknown categories
+  and locations are created only with `create_missing: true`. DELETE moves to the trash;
+  `POST items/{id}/restore` brings an item back.

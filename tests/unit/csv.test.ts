@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachment, BOM, csvField, fileSlug, toCsv } from '../../src/lib/server/csv.ts';
+import { attachment, BOM, csvField, fileSlug, parseCsv, toCsv } from '../../src/lib/server/csv.ts';
 
 describe('csv', () => {
 	it('quotes per RFC 4180', () => {
@@ -52,5 +52,32 @@ describe('csv', () => {
 		expect(h).toContain("filename*=UTF-8''Caf%C3%A9");
 		expect(fileSlug('Lake House №2 / Ünder')).toBe('lake-house-no2-ünder');
 		expect(fileSlug('***')).toBe('collection');
+	});
+
+	it('parses RFC 4180: quotes, doubled quotes, line breaks in fields, CRLF or LF, BOM', () => {
+		expect(parseCsv(BOM + 'a,b\r\n1,"x, y"\r\n')).toEqual([
+			['a', 'b'],
+			['1', 'x, y']
+		]);
+		expect(parseCsv('a\n"say ""hi"""\n"two\nlines"')).toEqual([
+			['a'],
+			['say "hi"'],
+			['two\nlines']
+		]);
+		expect(parseCsv('a,b\n\n1,\n')).toEqual([
+			['a', 'b'],
+			['1', '']
+		]);
+		expect(parseCsv('')).toEqual([]);
+		expect(() => parseCsv('"open')).toThrow(/unterminated/);
+	});
+
+	it('round-trips toCsv, undoing the formula guard', () => {
+		const rows = [
+			['=SUM(A1)', '-2 cans', 'plain', 'a,b', 'say "hi"', '+1', '@x', 'two\nlines', ''],
+			['a=b', "it's", "'quoted", '', '', '', '', '', 'z']
+		];
+		const header = rows[0].map((_, i) => `c${i}`);
+		expect(parseCsv(toCsv(header, rows))).toEqual([header, ...rows]);
 	});
 });

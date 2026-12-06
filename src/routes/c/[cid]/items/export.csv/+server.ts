@@ -1,33 +1,13 @@
 import { attachment, fileSlug, toCsv } from '#lib/server/csv.ts';
 import { parseItemQuery } from '#lib/server/item-filters.ts';
 import { loadItemTable } from '#lib/server/item-table.ts';
+import { ITEM_CSV_COLUMNS } from '#lib/server/services/import.ts';
 import { todayIn } from '#lib/server/services/time.ts';
 import { collectionAccess } from '#lib/server/web.ts';
 import type { RequestHandler } from './$types';
 
 /** Most rows one export holds (the page shows 500). */
 const EXPORT_LIMIT = 10_000;
-
-/** Column headers are data, not UI text: stable snake_case, never translated (D-97). */
-const CSV_HEADER = [
-	'id',
-	'name',
-	'is_kit',
-	'consumable',
-	'status',
-	'tracking',
-	'quantity',
-	'unit',
-	'min_quantity',
-	'location',
-	'in_kit',
-	'category',
-	'tags',
-	'next_due',
-	'earliest_expiry',
-	'restock_flag',
-	'updated_at'
-] as const;
 
 /** The items list as CSV, with the same query parameters as the page (session auth). */
 export const GET: RequestHandler = async (event) => {
@@ -51,7 +31,7 @@ export const GET: RequestHandler = async (event) => {
 	}
 
 	const csv = toCsv(
-		CSV_HEADER,
+		ITEM_CSV_COLUMNS,
 		rows.map((r) => [
 			r.id,
 			r.name,
@@ -66,6 +46,7 @@ export const GET: RequestHandler = async (event) => {
 			r.parent_name,
 			r.category_name,
 			(tags.get(r.id) ?? []).join('; '),
+			r.notes,
 			r.next_due,
 			r.earliest_expiry,
 			r.restock_flag ? 1 : 0,
