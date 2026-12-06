@@ -25,7 +25,9 @@ describe('tokens', () => {
 	beforeAll(async () => {
 		ctx = await createTestCtx();
 		({ access: owner } = await ownerWithCollection(ctx.svc));
-		itemId = (await createItem(ctx.svc, owner, { name: 'Flashlight', quantity: '3' })).id;
+		itemId = (
+			await createItem(ctx.svc, owner, { consumable: true, name: 'Flashlight', quantity: '3' })
+		).id;
 	});
 	afterAll(async () => ctx.destroy());
 
@@ -137,7 +139,8 @@ describe('tokens', () => {
 
 	it('a token only opens its own collection', async () => {
 		const other = await ownerWithCollection(ctx.svc);
-		const foreign = (await createItem(ctx.svc, other.access, { name: 'Theirs' })).id;
+		const foreign = (await createItem(ctx.svc, other.access, { consumable: true, name: 'Theirs' }))
+			.id;
 		const a = await authenticateToken(
 			ctx.svc,
 			(await createToken(ctx.svc, owner, { name: 'mine', scope: 'write' })).token,

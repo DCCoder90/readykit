@@ -218,6 +218,10 @@ export function openApiDocument(): Schema {
 							type: 'string',
 							enum: ['active', 'on_order', 'retired']
 						}),
+						query('consumable', '1 = consumable items only, 0 = the others', {
+							type: 'string',
+							enum: ['1', '0']
+						}),
 						query('kits', '1 = kits only', { type: 'string', enum: ['1', '0'] }),
 						query('limit', '1–1000, default 200', { type: 'integer' })
 					],
@@ -233,7 +237,8 @@ export function openApiDocument(): Schema {
 			},
 			'/items/{id}/use': {
 				post: {
-					summary: 'Record a Use (batched items must name the batches)',
+					summary:
+						'Record a Use (consumable items only, 400 otherwise; batched items must name the batches)',
 					parameters: [pathParam('id')],
 					requestBody: body(ref('UseInput')),
 					responses: {

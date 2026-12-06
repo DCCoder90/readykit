@@ -439,7 +439,12 @@
 						<ul class="list">
 							{#each d.rotateSoon as b (b.batch_id)}
 								<li>
-									<a class="rowlink" href="{base}/items/{b.item_id}/use?reason=rotation">
+									<a
+										class="rowlink"
+										href={b.consumable
+											? `${base}/items/${b.item_id}/use?reason=rotation`
+											: `${base}/items/${b.item_id}`}
+									>
 										<span>{b.item_name} · {fmtNumber(b.quantity)} {b.unit}</span><span
 											class="badge"
 										>

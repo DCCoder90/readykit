@@ -36,6 +36,14 @@
 	let placement = $state(values.parent_item_id ? 'kit' : 'location');
 	let isKit = $state(flag('is_kit'));
 	let restock = $state(flag('restock_flag'));
+	let consumable = $state(flag('consumable'));
+	// a new item switched to batches (dated stock) starts out consumable, until the box is touched
+	// svelte-ignore state_referenced_locally
+	// (saved items have an id; a posted form always has `unit`, the new-item defaults do not)
+	let consumableTouched = !!values.id || 'unit' in values;
+	function trackingChanged() {
+		if (tracking === 'batched' && !consumableTouched) consumable = true;
+	}
 	const selectedTags = $derived(Array.isArray(values.tags) ? (values.tags as string[]) : []);
 </script>
 
@@ -117,6 +125,7 @@
 			name="tracking"
 			bind:group={tracking}
 			value="batched"
+			onchange={trackingChanged}
 		/>{m.tracking_batched()}
 	</label>
 	<p class="small muted">
@@ -199,6 +208,18 @@
 			<label for="restock_reason">{m.field_restock_reason()}</label>
 			<input id="restock_reason" name="restock_reason" defaultValue={str('restock_reason')} />
 		</div>
+	{/if}
+	{#if !isKit}
+		<label class="check">
+			<input
+				type="checkbox"
+				name="consumable"
+				value="1"
+				bind:checked={consumable}
+				onchange={() => (consumableTouched = true)}
+			/>{m.field_consumable()}
+		</label>
+		<p class="small muted">{m.field_consumable_hint()}</p>
 	{/if}
 	<label class="check">
 		<input

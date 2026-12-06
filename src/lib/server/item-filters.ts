@@ -5,7 +5,7 @@
  * Shared by the items page, the CSV export and saved views.
  *
  * Parameters: q, location, category, tag (repeated: items with every tag; sorted, at most
- * MAX_TAG_FILTERS), status, kits=1, attention, sort, dir.
+ * MAX_TAG_FILTERS), status, consumable (yes | no), kits=1, attention, sort, dir.
  */
 import type { ItemFilters } from './services/items.ts';
 
@@ -18,6 +18,9 @@ export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 
 export const ITEM_STATUSES = ['active', 'on_order', 'retired'] as const;
 export type ItemStatus = (typeof ITEM_STATUSES)[number];
+
+export const CONSUMABLE_FILTERS = ['yes', 'no'] as const;
+export type ConsumableFilter = (typeof CONSUMABLE_FILTERS)[number];
 
 /** The direction a sort key uses when `dir` is not given (newest first for `updated`). */
 export const DEFAULT_DIR: Record<SortKey, SortDir> = {
@@ -37,6 +40,7 @@ export interface ItemQueryFilters {
 	/** tag ids, sorted and unique; absent when not filtering by tag */
 	tags?: string[];
 	status?: ItemStatus;
+	consumable?: ConsumableFilter;
 	kits: boolean;
 	attention?: AttentionKind;
 }
@@ -86,6 +90,8 @@ export function parseItemQuery(input: URLSearchParams | string): ItemQuery {
 	if (tags.length) filters.tags = tags;
 	const status = pick(ITEM_STATUSES, p.get('status'));
 	if (status) filters.status = status;
+	const consumable = pick(CONSUMABLE_FILTERS, p.get('consumable'));
+	if (consumable) filters.consumable = consumable;
 	const attention = pick(ATTENTION_KINDS, p.get('attention'));
 	if (attention) filters.attention = attention;
 	const key = pick(SORT_KEYS, p.get('sort'));
@@ -105,6 +111,7 @@ export function toQueryString(query: ItemQuery): string {
 	if (f.category) out.set('category', f.category);
 	for (const t of f.tags ?? []) out.append('tag', t);
 	if (f.status) out.set('status', f.status);
+	if (f.consumable) out.set('consumable', f.consumable);
 	if (f.kits) out.set('kits', '1');
 	if (f.attention) out.set('attention', f.attention);
 	if (query.sort) {
@@ -152,6 +159,7 @@ export function toListOptions(query: ItemQuery, limit: number): ItemFilters {
 		categoryId: f.category,
 		tagIds: f.tags,
 		status: f.status,
+		consumable: f.consumable ? f.consumable === 'yes' : undefined,
 		kitsOnly: f.kits,
 		attention: f.attention,
 		sort: query.sort,

@@ -20,6 +20,7 @@ describe('shopping list', () => {
 
 	it('adds an auto row when stock goes below min, updates it, auto-dismisses on recovery', async () => {
 		const item = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Water jug',
 			quantity: '4',
 			min_quantity: '3'
@@ -43,6 +44,7 @@ describe('shopping list', () => {
 
 	it('restock flag adds a row with its reason; clearing it dismisses', async () => {
 		const item = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Tarp',
 			restock_flag: '1',
 			restock_reason: 'torn'
@@ -56,6 +58,7 @@ describe('shopping list', () => {
 
 	it('batched items: below min by the sum of live batches', async () => {
 		const item = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Rice',
 			tracking: 'batched',
 			min_quantity: '10'
@@ -69,6 +72,7 @@ describe('shopping list', () => {
 
 	it('never duplicates auto rows; trashed and retired items drop off; restore brings the need back', async () => {
 		const item = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Batteries AA',
 			quantity: '1',
 			min_quantity: '8'
@@ -114,6 +118,7 @@ describe('shopping list', () => {
 
 	it('a bought or dismissed auto row stays closed until the need ends and starts again', async () => {
 		const item = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Lamp oil',
 			quantity: '1',
 			min_quantity: '4'
@@ -153,7 +158,7 @@ describe('shopping list', () => {
 	});
 
 	it('manual rows cannot link a trashed item', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Gone' });
+		const item = await createItem(ctx.svc, access, { consumable: true, name: 'Gone' });
 		await deleteItem(ctx.svc, access, item.id);
 		await expect(
 			addShopping(ctx.svc, access, { text: 'Gone', item_id: item.id })

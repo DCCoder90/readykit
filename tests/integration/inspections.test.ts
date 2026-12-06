@@ -11,7 +11,9 @@ import {
 	createPoint,
 	deletePoint,
 	freshNextDue,
+	generalPoint,
 	getPoint,
+	inspectItem,
 	listInspections,
 	listPoints,
 	recordInspection,
@@ -55,6 +57,48 @@ describe('inspection points and stored next_due', () => {
 		});
 		expect(p.next_due).toBe('2026-06-15');
 		expect(p.last_done_on).toBeNull();
+		await assertConsistent(ctx);
+	});
+
+	it('inspect from the item page: a general check (created once) or one of its own checks', async () => {
+		const item = await createItem(ctx.svc, access, { name: 'Pry bar' });
+		const first = await inspectItem(ctx.svc, access, item.id, 'general', { result: 'ok' });
+		expect(first.point).toMatchObject({
+			name: 'General check',
+			interval_value: null,
+			next_due: null,
+			last_done_on: '2026-06-15'
+		});
+		const second = await inspectItem(ctx.svc, access, item.id, 'general', {
+			result: 'attention',
+			notes: 'a little rust'
+		});
+		expect(second.point.id).toBe(first.point.id);
+		expect((await generalPoint(ctx.svc, access, item.id)).id).toBe(first.point.id);
+		expect(await listPoints(ctx.svc, access, item.id)).toHaveLength(1);
+
+		// a scheduled check done early counts as done
+		const p = await createPoint(ctx.svc, access, item.id, {
+			name: 'Oil hinge',
+			interval_value: '6',
+			interval_unit: 'months'
+		});
+		const r = await inspectItem(ctx.svc, access, item.id, p.id, { result: 'ok' });
+		expect(r.point.next_due).toBe('2026-12-15');
+
+		// another item's check, a missing choice and a bad form are refused without side effects
+		const other = await createItem(ctx.svc, access, { name: 'Other' });
+		const op = await createPoint(ctx.svc, access, other.id, { name: 'x' });
+		await expect(
+			inspectItem(ctx.svc, access, item.id, op.id, { result: 'ok' })
+		).rejects.toMatchObject({ code: 'validation' });
+		await expect(inspectItem(ctx.svc, access, item.id, '', { result: 'ok' })).rejects.toMatchObject(
+			{ code: 'validation' }
+		);
+		await expect(
+			inspectItem(ctx.svc, access, other.id, 'general', { result: 'nope' })
+		).rejects.toMatchObject({ code: 'validation' });
+		expect(await listPoints(ctx.svc, access, other.id)).toHaveLength(1);
 		await assertConsistent(ctx);
 	});
 

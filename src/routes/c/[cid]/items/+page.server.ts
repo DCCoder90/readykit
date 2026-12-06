@@ -59,6 +59,7 @@ export const load: PageServerLoad = async (event) => {
 		'category',
 		'tags',
 		'status',
+		'consumable',
 		'kits',
 		'attention'
 	];

@@ -134,6 +134,8 @@ export interface ItemsTable extends Domain {
 	needs_first_test: Bool;
 	is_kit: Bool;
 	kit_template_id: string | null;
+	/** only consumable items can be used (D-105); kits never are */
+	consumable: ColumnType<Bool, Bool | undefined, Bool>;
 }
 
 export type DatePrecision = 'day' | 'month' | 'year';

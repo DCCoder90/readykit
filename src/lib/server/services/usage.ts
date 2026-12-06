@@ -60,6 +60,10 @@ export async function useItem(
 			await s.db.selectFrom('items').select('id').where('id', '=', itemId).forUpdate().execute();
 		}
 		const item = await getItem(s, access, itemId);
+		if (!item.consumable)
+			throw new AppError('validation', 'this item is not consumable', [
+				{ path: 'consumable', message: 'mark the item consumable to use it' }
+			]);
 		const now = nowIso(s);
 		const rows: Usage[] = [];
 		const base = {

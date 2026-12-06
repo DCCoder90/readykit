@@ -52,6 +52,11 @@
 					label: m.field_status(),
 					value: STATUS[value as keyof typeof STATUS]?.() ?? value
 				});
+			case 'consumable':
+				return m.items_chip_pair({
+					label: m.field_consumable(),
+					value: value === 'yes' ? m.filter_yes() : m.filter_no()
+				});
 			case 'attention':
 				return m.items_chip_pair({
 					label: m.items_attention_label(),
@@ -118,6 +123,7 @@
 				f.category ||
 				f.tags ||
 				f.status ||
+				f.consumable ||
 				f.kits ||
 				f.attention ||
 				data.query.sort
@@ -153,6 +159,14 @@
 						{#each Object.entries(STATUS) as [v, label] (v)}<option value={v}>
 								{label()}
 							</option>{/each}
+					</select>
+				</div>
+				<div class="field">
+					<label for="f-consumable">{m.field_consumable()}</label>
+					<select id="f-consumable" name="consumable" value={f.consumable ?? ''}>
+						<option value="">{m.filter_any()}</option>
+						<option value="yes">{m.filter_yes()}</option>
+						<option value="no">{m.filter_no()}</option>
 					</select>
 				</div>
 				<div class="field">

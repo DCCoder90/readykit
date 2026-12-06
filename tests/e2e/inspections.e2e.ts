@@ -33,7 +33,7 @@ test('inspection point: due on the dashboard, inspect flow, next due, photo, his
 
 	// inspect flow: checklist -> result -> recount -> save
 	await go(page, itemUrl);
-	await page.getByRole('link', { name: 'Inspect' }).click();
+	await page.getByTestId('points').getByRole('link', { name: 'Inspect' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inspect: Test alarm');
 	await page.getByLabel('Press the test button').check();
 	await page.getByLabel('Hear the beep').check();
@@ -89,7 +89,7 @@ test('a result is required and future dates are refused', async ({ page }) => {
 	expect(res.status()).toBe(404);
 	await expect(page.getByTestId('points')).toContainText('Gauge');
 
-	await page.getByRole('link', { name: 'Inspect' }).click();
+	await page.getByTestId('points').getByRole('link', { name: 'Inspect' }).click();
 	await page.locator('html[data-ready="1"]').waitFor({ state: 'attached' });
 
 	// browser validation blocks a missing result

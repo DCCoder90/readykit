@@ -516,3 +516,21 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   numbered `rule_kind_<i>` rows (field and "not" in one select) with the value in
   `rule_tag_<i>`, `rule_category_<i>` or `rule_name_<i>`; without JavaScript every row shows all
   three value controls plus one blank row, and the kind picks the value.
+- **D-105 · Only consumable items can be used.** `items.consumable` (migration
+  `0004_item_consumable`, integer 0/1, default 0) marks things that are used up over time. `useItem`
+  refuses other items (400 `validation`, so the API and the Use page agree), the item page shows
+  Use only on consumables with stock, and the dashboard's rotate-soon rows link to the item instead
+  of its Use page for the others. Kits are never consumable (their contents can be). Existing items
+  get a best guess when the migration runs: a non-kit item is consumable when it is batched, has a
+  minimum stock or a rotation window, or has been used before; backups made before 0004 get the
+  same guess through `BACKUP_UPGRADES`. On a new item, switching to batches ticks the box until it
+  is touched. The items list filters on it (`consumable=yes|no`, also in saved views and the CSV,
+  which gains a `consumable` column), and `GET /api/v1/items?consumable=1|0`.
+- **D-106 · Inspect any item at any time.** The item page's Inspect opens a form that asks which
+  check is being done: one of the item's inspection points, or "General check (no schedule)". The
+  general check is an ordinary point named "General check" without an interval (so never due),
+  created on the first general inspection and found again by that name; a renamed one is not
+  reused. `inspections.point_id` stays required, so there is no schema change. A scheduled point
+  done early counts as done (`recordInspection` as before: last done moves, next due is computed
+  from it). Choosing the point, creating the general one and recording the inspection happen in
+  one transaction, and the form is validated first, so a refused form creates nothing.

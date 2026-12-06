@@ -8,6 +8,8 @@ test('Use on a batched item requires choosing a batch; rotation adds to shopping
 	await go(page, `/c/${cid}/items/new`);
 	await page.getByLabel('Name').fill('Rice');
 	await page.getByLabel('Batches (with expiry dates)').check();
+	// a new item switched to batches starts out consumable
+	await expect(page.getByLabel('Consumable')).toBeChecked();
 	await page.getByLabel('Minimum to keep').fill('5');
 	await page.getByLabel('Rotate-soon window (days)').fill('36500');
 	await page.getByRole('button', { name: 'Save' }).click();
@@ -86,6 +88,7 @@ test('Use on a simple item, and the manual shopping list', async ({ page }) => {
 	await page.getByLabel('Name').fill('Lamp oil');
 	await page.getByLabel('Counting unit').fill('L');
 	await page.getByLabel('Quantity').fill('2.5');
+	await page.getByLabel('Consumable').check();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await page.getByRole('link', { name: 'Use', exact: true }).click();
 	await page.getByLabel('Quantity').fill('3');
@@ -105,4 +108,24 @@ test('Use on a simple item, and the manual shopping list', async ({ page }) => {
 	await expect(open).toContainText('Matches × 2');
 	await open.locator('li', { hasText: 'Matches' }).getByRole('button', { name: 'Dismiss' }).click();
 	await expect(page.getByText('Nothing to buy.')).toBeVisible();
+});
+
+test('only consumable items offer Use; Inspect is on every item', async ({ page }) => {
+	await signUp(page);
+	const cid = await createCollection(page, 'Tools');
+	await go(page, `/c/${cid}/items/new`);
+	await page.getByLabel('Name').fill('Shovel');
+	await page.getByLabel('Quantity').fill('1');
+	await expect(page.getByLabel('Consumable')).not.toBeChecked();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shovel');
+	await expect(page.getByRole('link', { name: 'Use', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Inspect', exact: true })).toBeVisible();
+	await expect(page.getByTestId('consumable-badge')).toHaveCount(0);
+
+	await page.getByRole('link', { name: 'Edit', exact: true }).click();
+	await page.getByLabel('Consumable').check();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('consumable-badge')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Use', exact: true })).toBeVisible();
 });

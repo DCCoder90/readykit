@@ -85,4 +85,14 @@ describe('item query', () => {
 			limit: 50
 		});
 	});
+	it('the consumable filter: yes or no, anything else dropped', () => {
+		const q = parseItemQuery('consumable=yes&status=active');
+		expect(q.filters.consumable).toBe('yes');
+		expect(toQueryString(q)).toBe('status=active&consumable=yes');
+		expect(toListOptions(q, 10).consumable).toBe(true);
+		expect(toListOptions(parseItemQuery('consumable=no'), 10).consumable).toBe(false);
+		expect(parseItemQuery('consumable=maybe').filters.consumable).toBeUndefined();
+		expect(toListOptions(parseItemQuery(''), 10).consumable).toBeUndefined();
+		expect(toQueryString(withQuery(q, { drop: 'consumable' }))).toBe('status=active');
+	});
 });

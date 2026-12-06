@@ -106,12 +106,14 @@ async function seed(ctx: TestCtx) {
 		location_id: house.id
 	});
 	await createItem(svc, access, {
+		consumable: true,
 		name: 'Torch',
 		tag_ids: [light.id],
 		parent_item_id: kit.id,
 		quantity: '1'
 	});
 	const rice = await createItem(svc, access, {
+		consumable: true,
 		name: 'Rice 5 kg',
 		tracking: 'batched',
 		category_id: food.id,
@@ -129,6 +131,7 @@ async function seed(ctx: TestCtx) {
 		lines: [{ batch_id: b2.id, quantity: '0.5' }]
 	});
 	const water = await createItem(svc, access, {
+		consumable: true,
 		name: 'Water jug',
 		quantity: '4',
 		unit: 'L',
@@ -161,7 +164,7 @@ async function seed(ctx: TestCtx) {
 		data: new TextEncoder().encode('pantry notes')
 	});
 	await createView(svc, access, { name: 'Kits only', query: 'kits=1' });
-	const trashed = await createItem(svc, access, { name: 'Old radio' });
+	const trashed = await createItem(svc, access, { consumable: true, name: 'Old radio' });
 	await deleteItem(svc, access, trashed.id);
 	return { user, collection, access, kit, rice, photo };
 }
@@ -628,5 +631,39 @@ describe('backup / restore', () => {
 			/no upgrade to 0002/
 		);
 		expect(() => upgradeTables(empty, 'zzz', {}, order)).toThrow(AppError);
+	});
+	it('backups from before 0004 get the same consumable guess as the migration', () => {
+		const empty = Object.fromEntries(BACKUP_TABLES.map((t) => [t, []])) as unknown as Tables;
+		const item = (id: string, extra: Record<string, string | number | null> = {}) => ({
+			id,
+			is_kit: 0,
+			tracking: 'simple',
+			min_quantity: null,
+			rotate_window_days: null,
+			...extra
+		});
+		const out = upgradeTables(
+			{
+				...empty,
+				items: [
+					item('batched', { tracking: 'batched' }),
+					item('minimum', { min_quantity: 1 }),
+					item('rotates', { rotate_window_days: 10 }),
+					item('used'),
+					item('plain'),
+					item('kit', { is_kit: 1, tracking: 'batched' })
+				],
+				usage: [{ id: 'u1', item_id: 'used' }]
+			},
+			'0003_saved_views'
+		);
+		expect(Object.fromEntries(out.items.map((i) => [i.id, i.consumable]))).toEqual({
+			batched: 1,
+			minimum: 1,
+			rotates: 1,
+			used: 1,
+			plain: 0,
+			kit: 0
+		});
 	});
 });

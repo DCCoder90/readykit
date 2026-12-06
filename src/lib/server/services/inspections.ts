@@ -369,3 +369,53 @@ export async function getInspection(svc: Svc, access: Access, id: string): Promi
 	if (!x) throw new AppError('not_found', 'inspection not found');
 	return x;
 }
+
+/** Name of the unscheduled point that on-demand "General check" inspections go to (D-106). */
+export const GENERAL_POINT_NAME = 'General check';
+
+export function isGeneralPoint(p: Pick<Point, 'name' | 'interval_value'>): boolean {
+	return (
+		p.interval_value === null && p.name.trim().toLowerCase() === GENERAL_POINT_NAME.toLowerCase()
+	);
+}
+
+/**
+ * The item's unscheduled "General check" point, created on first use. Found again by name
+ * (ignoring case) among the item's live points without an interval; a renamed one is not reused.
+ */
+export async function generalPoint(svc: Svc, access: Access, itemId: string): Promise<Point> {
+	assertWrite(access);
+	return tx(svc, async (s) => {
+		await liveItem(s, access, itemId);
+		const existing = (await listPoints(s, access, itemId)).find(isGeneralPoint);
+		return existing ?? createPoint(s, access, itemId, { name: GENERAL_POINT_NAME });
+	});
+}
+
+/**
+ * An inspection started from the item page (D-106): `point` is one of the item's point ids, or
+ * `general` for an unscheduled check. Doing a scheduled point early counts as doing it.
+ */
+export async function inspectItem(
+	svc: Svc,
+	access: Access,
+	itemId: string,
+	point: string,
+	raw: unknown
+): Promise<{ inspection: Inspection; point: Point }> {
+	assertWrite(access);
+	parse(inspectionInput, raw); // report form errors before anything is created
+	return tx(svc, async (s) => {
+		let pointId: string;
+		if (point === 'general') pointId = (await generalPoint(s, access, itemId)).id;
+		else {
+			const p = point ? await getPoint(s, access, point).catch(() => null) : null;
+			if (!p || p.item_id !== itemId)
+				throw new AppError('validation', 'choose a check', [
+					{ path: 'point', message: 'choose a check' }
+				]);
+			pointId = p.id;
+		}
+		return recordInspection(s, access, pointId, raw);
+	});
+}

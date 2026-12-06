@@ -17,9 +17,11 @@ offline.
 - **Kits** (a go-bag, a first-aid box) with required contents from reusable templates, and a status
   of complete, incomplete or expired.
 - **Inspections**: recurring checks on items ("press test", "check pressure gauge") with due dates
-  and history.
-- **Use, rotation and restock**: record what you use, get rotation suggestions before things
-  expire, and keep a shopping list that fills itself.
+  and history. **Inspect** on any item records a check at any time: one of its scheduled checks
+  (done early, it counts as done) or a general check without a schedule.
+- **Use, rotation and restock**: mark items **Consumable** (food, water, batteries, fuel) to
+  record what you use, get rotation suggestions before things expire, and keep a shopping list
+  that fills itself. Tools and gear that are not consumable have no Use button.
 - **Items list** as a sortable table (name, quantity, next due, expiry, location, last change) with
   filters for what needs attention (overdue, due soon, expiring, expired, to restock), and
   **CSV export** of exactly what the list shows (opens in any spreadsheet app). Save any filtered

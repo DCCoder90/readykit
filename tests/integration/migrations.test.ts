@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'kysely';
 import { createTestDatabase, type TestDatabase } from '../helpers/db';
 import { migrateToLatest } from '#lib/server/db/kysely.ts';
+import { migrations } from '#lib/server/db/migrations/index.ts';
+import type { Kysely } from 'kysely';
+import { Migrator } from 'kysely/migration';
 import { UNIT_SEED } from '#lib/server/db/units-seed.ts';
 import { testDbKind } from '../services';
 
@@ -192,5 +195,85 @@ describe(`migrations on ${testDbKind()}`, () => {
 				})
 				.execute()
 		).rejects.toThrow();
+	});
+	it('0004 adds items.consumable and guesses it for existing items', async () => {
+		const d = await createTestDatabase({ migrate: false });
+		try {
+			const migrator = new Migrator({
+				db: d.db,
+				provider: { getMigrations: () => Promise.resolve(migrations) }
+			});
+			const to3 = await migrator.migrateTo('0003_saved_views');
+			expect(to3.error).toBeUndefined();
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows shaped for schema 0003
+			const db = d.db as unknown as Kysely<any>;
+			const now = '2026-12-05T12:00:00.000Z';
+			const stamp = { created_at: now, updated_at: now };
+			await db
+				.insertInto('collections')
+				.values({
+					id: 'c1',
+					name: 'Home',
+					timezone: 'UTC',
+					default_unit_system: 'metric',
+					digest_time: '07:00',
+					digest_days: 14,
+					...stamp
+				})
+				.execute();
+			const item = (id: string, extra: Record<string, unknown> = {}) => ({
+				id,
+				collection_id: 'c1',
+				name: id,
+				unit: 'ea',
+				tracking: 'simple',
+				quantity: 1,
+				status: 'active',
+				restock_flag: 0,
+				needs_first_test: 0,
+				is_kit: 0,
+				...stamp,
+				...extra
+			});
+			await db
+				.insertInto('items')
+				.values([
+					item('batched', { tracking: 'batched', quantity: 0 }),
+					item('minimum', { min_quantity: 2 }),
+					item('rotates', { rotate_window_days: 30 }),
+					item('used'),
+					item('plain'),
+					item('kit', { is_kit: 1, tracking: 'batched' })
+				])
+				.execute();
+			await db
+				.insertInto('usage')
+				.values({
+					id: 'u1',
+					collection_id: 'c1',
+					item_id: 'used',
+					quantity: 1,
+					reason: 'trip',
+					at: now,
+					...stamp
+				})
+				.execute();
+			await migrateToLatest(d.db);
+			const rows = await d.db
+				.selectFrom('items')
+				.select(['id', 'consumable'])
+				.orderBy('id')
+				.execute();
+			expect(Object.fromEntries(rows.map((r) => [r.id, r.consumable]))).toEqual({
+				batched: 1,
+				minimum: 1,
+				rotates: 1,
+				used: 1,
+				plain: 0,
+				kit: 0
+			});
+		} finally {
+			await d.destroy();
+		}
 	});
 });

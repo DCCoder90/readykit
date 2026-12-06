@@ -12,6 +12,7 @@ export const load: PageServerLoad = async (event) => {
 	if (!canWrite(access)) error(403, { message: 'forbidden', code: 'forbidden' });
 	const svc = event.locals.app.svc;
 	const item = await guard(() => getItem(svc, access, event.params.id));
+	if (!item.consumable) error(404, { message: 'not consumable', code: 'not_found' });
 	const batches =
 		item.tracking === 'batched'
 			? (await listBatches(svc, access, item.id)).filter((b) => b.quantity > 0)

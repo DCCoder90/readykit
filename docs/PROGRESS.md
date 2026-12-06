@@ -538,6 +538,24 @@ Notes: no schema change; kit template lines are unchanged. The kind select is la
 Gate (both databases): check 0/0 · lint clean · vitest 594 tests in 78 files · build · e2e 100
 (40 + 40 phone, 10 + 10 desktop, 2 setup).
 
+### 9.11 — Consumable items and Inspect on every item (v0.5.0) ✅
+
+| Requirement                                                                                                     | Where                                                                 | Tested by                                                                 |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Migration `0004_item_consumable` with the best-guess backfill; backup upgrader with the same guess              | `db/migrations/0004_item_consumable.ts`, `services/backup.ts`         | `integration/migrations.test.ts`, `integration/backup.test.ts` (both DBs) |
+| `consumable` on create/update; kits refused; `useItem` refuses non-consumables                                  | `services/items.ts`, `services/usage.ts`                              | `integration/usage.test.ts`                                               |
+| Item form checkbox (ticks itself for a new batched item); badge; Use only on consumables; dashboard rotate link | `ItemForm.svelte`, `items/[id]/+page.svelte`, `services/dashboard.ts` | e2e `use.e2e.ts`, `desktop/dashboard.e2e.ts`                              |
+| Items list filter `consumable=yes\|no`, CSV column, API `?consumable=1\|0`                                      | `server/item-filters.ts`, `items/export.csv`, `api/v1/items`          | `unit/item-filters.test.ts`, e2e `desktop/items.e2e.ts`                   |
+| `generalPoint`, `inspectItem` (point or general, one transaction, form checked first)                           | `services/inspections.ts`                                             | `integration/inspections.test.ts`                                         |
+| Inspect page: choose a check or a general check; shared result fields                                           | `items/[id]/inspect/`, `InspectionFields.svelte`                      | e2e `desktop/inspect.e2e.ts`, `inspections.e2e.ts`                        |
+| Version 0.5.0                                                                                                   | `package.json`, `package-lock.json`                                   | by hand                                                                   |
+
+Notes: the item page now has two "Inspect" links when an item has checks, so the existing e2e
+scopes the per-check one to the `points` list. Decisions D-105 and D-106.
+
+Gate (both databases): check 0/0 · lint clean · vitest 603 tests in 78 files · build · e2e 104
+(40 + 40 phone, 11 + 11 desktop, 2 setup).
+
 ### Phase 9 summary
 
 - 8 sub-phases (9.1–9.8), each committed after a passing gate. Two additive migrations:

@@ -55,11 +55,16 @@ describe('collection metrics', () => {
 	it('counts, buckets and breakdowns in the collection time zone', async () => {
 		ctx.clock.now = new Date('2026-06-01T15:00:00.000Z');
 		const water = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Water jug',
 			unit: 'L',
 			quantity: '20'
 		});
-		const rice = await createItem(ctx.svc, access, { name: 'Rice', tracking: 'batched' });
+		const rice = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Rice',
+			tracking: 'batched'
+		});
 		await createItem(ctx.svc, access, { name: 'Go bag', is_kit: true });
 		const expired = await addBatch(ctx.svc, access, rice.id, {
 			quantity: '5',

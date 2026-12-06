@@ -28,6 +28,7 @@ test('API tokens: read vs write scope, revocation; the OpenAPI document is publi
 	await go(page, `/c/${cid}/items/new`);
 	await page.getByLabel('Name').fill('Water jugs');
 	await page.getByLabel('Quantity').fill('4');
+	await page.getByLabel('Consumable').check();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Water jugs');
 	const itemId = page.url().split('/items/')[1];

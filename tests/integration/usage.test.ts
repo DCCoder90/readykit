@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createItem, getItem, quantityOf } from '#lib/server/services/items.ts';
+import { createItem, getItem, quantityOf, updateItem } from '#lib/server/services/items.ts';
 import { addBatch, listBatches } from '#lib/server/services/batches.ts';
 import { createPoint, getPoint, recordInspection } from '#lib/server/services/inspections.ts';
 import { listUsage, useItem } from '#lib/server/services/usage.ts';
@@ -18,7 +18,12 @@ describe('Use / rotate', () => {
 	afterAll(async () => ctx.destroy());
 
 	it('simple items: decrements with decimals, writes usage + history', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Lamp oil', unit: 'L', quantity: '4' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Lamp oil',
+			unit: 'L',
+			quantity: '4'
+		});
 		await useItem(ctx.svc, access, item.id, { reason: 'trip', quantity: '1.25', note: 'camping' });
 		expect((await getItem(ctx.svc, access, item.id)).quantity).toBe(2.75);
 		const u = await listUsage(ctx.svc, access, item.id);
@@ -28,8 +33,27 @@ describe('Use / rotate', () => {
 		).toBe(true);
 	});
 
+	it('only consumable items can be used; kits are never consumable', async () => {
+		const tool = await createItem(ctx.svc, access, { name: 'Shovel', quantity: '1' });
+		expect(tool.consumable).toBe(0);
+		await expect(
+			useItem(ctx.svc, access, tool.id, { reason: 'trip', quantity: '1' })
+		).rejects.toMatchObject({ code: 'validation' });
+		expect((await getItem(ctx.svc, access, tool.id)).quantity).toBe(1);
+		await updateItem(ctx.svc, access, tool.id, { name: 'Shovel', quantity: '1', consumable: '1' });
+		expect((await getItem(ctx.svc, access, tool.id)).consumable).toBe(1);
+		await useItem(ctx.svc, access, tool.id, { reason: 'trip', quantity: '1' });
+		await expect(
+			createItem(ctx.svc, access, { name: 'Go bag', is_kit: true, consumable: true })
+		).rejects.toMatchObject({ code: 'validation' });
+	});
+
 	it('concurrent uses never draw more than the stock', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Candles', quantity: '5' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Candles',
+			quantity: '5'
+		});
 		const results = await Promise.allSettled([
 			useItem(ctx.svc, access, item.id, { reason: 'trip', quantity: '3' }),
 			useItem(ctx.svc, access, item.id, { reason: 'trip', quantity: '3' })
@@ -41,7 +65,11 @@ describe('Use / rotate', () => {
 	});
 
 	it('simple items: rejects more than in stock, zero and negative', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Matches', quantity: '2' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Matches',
+			quantity: '2'
+		});
 		await expect(
 			useItem(ctx.svc, access, item.id, { reason: 'trip', quantity: '3' })
 		).rejects.toMatchObject({ code: 'insufficient_quantity' });
@@ -58,7 +86,11 @@ describe('Use / rotate', () => {
 	});
 
 	it('batched items: a batch must be chosen explicitly — never a default', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Rice', tracking: 'batched' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Rice',
+			tracking: 'batched'
+		});
 		await addBatch(ctx.svc, access, item.id, { quantity: '5', printed_expiry: '2027-01-01' });
 		await expect(
 			useItem(ctx.svc, access, item.id, { reason: 'trip', quantity: '1' })
@@ -78,7 +110,11 @@ describe('Use / rotate', () => {
 	});
 
 	it('batched items: uses from the chosen batches, one usage row per batch', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Beans', tracking: 'batched' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Beans',
+			tracking: 'batched'
+		});
 		const a = await addBatch(ctx.svc, access, item.id, {
 			quantity: '5',
 			printed_expiry: '2027-01-01'
@@ -120,8 +156,16 @@ describe('Use / rotate', () => {
 	});
 
 	it('batched items: rejects batches of other items, over-use and duplicate batch lines', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Oats', tracking: 'batched' });
-		const other = await createItem(ctx.svc, access, { name: 'Flour', tracking: 'batched' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Oats',
+			tracking: 'batched'
+		});
+		const other = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Flour',
+			tracking: 'batched'
+		});
 		const a = await addBatch(ctx.svc, access, item.id, { quantity: '2' });
 		const x = await addBatch(ctx.svc, access, other.id, { quantity: '2' });
 		await expect(
@@ -153,7 +197,11 @@ describe('Use / rotate', () => {
 	});
 
 	it('simple items refuse batch lines', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Rope', quantity: '1' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Rope',
+			quantity: '1'
+		});
 		await expect(
 			useItem(ctx.svc, access, item.id, {
 				reason: 'trip',
@@ -163,7 +211,11 @@ describe('Use / rotate', () => {
 	});
 
 	it('rotation can add a replacement to the shopping list', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Peanut butter', tracking: 'batched' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Peanut butter',
+			tracking: 'batched'
+		});
 		const a = await addBatch(ctx.svc, access, item.id, {
 			quantity: '2',
 			printed_expiry: '2026-07-01'
@@ -183,7 +235,11 @@ describe('Use / rotate', () => {
 	});
 
 	it('using the earliest-expiring batch moves a capped next_due', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Antibiotic', tracking: 'batched' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Antibiotic',
+			tracking: 'batched'
+		});
 		const soon = await addBatch(ctx.svc, access, item.id, {
 			quantity: '1',
 			printed_expiry: '2026-08-01'
@@ -205,7 +261,11 @@ describe('Use / rotate', () => {
 	});
 
 	it('viewers cannot use; editors can', async () => {
-		const item = await createItem(ctx.svc, access, { name: 'Tape', quantity: '3' });
+		const item = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Tape',
+			quantity: '3'
+		});
 		const viewer = await memberAccess(ctx.svc, access.collectionId, 'viewer');
 		await expect(
 			useItem(ctx.svc, viewer, item.id, { reason: 'trip', quantity: '1' })
@@ -217,6 +277,7 @@ describe('Use / rotate', () => {
 
 	it('"add replacement" does not duplicate an auto row for the same item', async () => {
 		const item = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Rice bag',
 			quantity: '6',
 			min_quantity: '6'

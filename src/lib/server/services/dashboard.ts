@@ -28,6 +28,8 @@ export interface ExpiryRow {
 	unit: string;
 	effective_expiry: string;
 	expired: boolean;
+	/** only consumable items can be used (D-105) */
+	consumable: boolean;
 }
 
 export interface RestockRow {
@@ -66,6 +68,8 @@ export interface DatedBatch {
 	quantity: number;
 	unit: string;
 	rotate_window_days: number | null;
+	/** only consumable items can be used (D-105) */
+	consumable: boolean;
 	effective_expiry: string;
 }
 
@@ -82,7 +86,8 @@ export async function datedBatches(svc: Svc, collectionId: string): Promise<Date
 			'i.unit',
 			'b.printed_expiry',
 			'b.estimated_expiry',
-			'i.rotate_window_days'
+			'i.rotate_window_days',
+			'i.consumable'
 		])
 		.where('b.collection_id', '=', collectionId)
 		.where('b.deleted_at', 'is', null)
@@ -98,6 +103,7 @@ export async function datedBatches(svc: Svc, collectionId: string): Promise<Date
 			quantity: b.quantity,
 			unit: b.unit,
 			rotate_window_days: b.rotate_window_days,
+			consumable: !!b.consumable,
 			effective_expiry: effectiveExpiry(b)
 		}))
 		.filter((b): b is DatedBatch => b.effective_expiry !== null)
@@ -255,7 +261,8 @@ export async function dashboard(
 		quantity: b.quantity,
 		unit: b.unit,
 		effective_expiry: b.effective_expiry,
-		expired: b.effective_expiry < today
+		expired: b.effective_expiry < today,
+		consumable: b.consumable
 	});
 
 	const { items, restock } = await restockScan(svc, c);

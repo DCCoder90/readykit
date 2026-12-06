@@ -133,7 +133,26 @@ export const BACKUP_UPGRADES: Record<string, Upgrader> = {
 		users: t.users.map((u) => ({ ...u, prefs: u.prefs ?? '{}' }))
 	}),
 	// new table saved_views: older backups have none (see TABLE_SINCE)
-	'0003_saved_views': (t) => ({ ...t, saved_views: t.saved_views ?? [] })
+	'0003_saved_views': (t) => ({ ...t, saved_views: t.saved_views ?? [] }),
+	// items.consumable: the same guess as the migration
+	'0004_item_consumable': (t) => {
+		const used = new Set(t.usage.map((u) => u.item_id));
+		return {
+			...t,
+			items: t.items.map((i) => ({
+				...i,
+				consumable:
+					i.consumable ??
+					(!Number(i.is_kit) &&
+					(i.tracking === 'batched' ||
+						i.min_quantity != null ||
+						i.rotate_window_days != null ||
+						used.has(i.id))
+						? 1
+						: 0)
+			}))
+		};
+	}
 };
 
 /** Rows of a backup made at `from`, brought forward to the current schema. */

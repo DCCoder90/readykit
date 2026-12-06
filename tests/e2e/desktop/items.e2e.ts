@@ -71,7 +71,7 @@ test('sort the table, filter by attention, export CSV with formulas escaped', as
 		/^readykit-lake-house-items-\d{4}-\d{2}-\d{2}\.csv$/
 	);
 	const csv = fs.readFileSync(await download.path(), 'utf8');
-	expect(csv.startsWith('\uFEFFid,name,is_kit,status,')).toBe(true);
+	expect(csv.startsWith('\uFEFFid,name,is_kit,consumable,status,')).toBe(true);
 	const lines = csv.slice(1).split('\r\n');
 	expect(lines.at(-1)).toBe('');
 	expect(lines.slice(1, -1).map((l) => l.split(',')[1])).toEqual(['Bandages', "'=cmd", 'Candles']);

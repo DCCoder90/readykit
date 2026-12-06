@@ -38,6 +38,9 @@
 	</div>
 	<div class="row">
 		{#if item.is_kit}<span class="badge">{m.item_kit_badge()}</span>{/if}
+		{#if item.consumable}<span class="badge" data-testid="consumable-badge">
+				{m.item_consumable_badge()}
+			</span>{/if}
 		{#if data.kit}<span class="badge {kitStateClass(data.kit.status)}" data-testid="kit-status">
 				{kitStateText(data.kit.status)}
 			</span>{/if}
@@ -61,9 +64,12 @@
 	</div>
 	<FormError error={form?.error} issues={form?.issues} />
 	{#if data.used}<p class="ok" role="status">{m.use_saved()}</p>{/if}
-	{#if data.canWrite && data.qty > 0}
+	{#if data.canWrite}
 		<div class="actions">
-			<a class="btn primary" href="{base}/items/{item.id}/use">{m.use_action()}</a>
+			{#if item.consumable && data.qty > 0}
+				<a class="btn primary" href="{base}/items/{item.id}/use">{m.use_action()}</a>
+			{/if}
+			<a class="btn" href="{base}/items/{item.id}/inspect">{m.inspect_item_action()}</a>
 		</div>
 	{/if}
 

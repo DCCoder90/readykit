@@ -131,11 +131,13 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 	it('ok when every line is met with non-expired contents', async () => {
 		const kit = await goBag();
 		await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Flashlight',
 			parent_item_id: kit.id,
 			quantity: '1'
 		});
 		const water = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Water pouch',
 			parent_item_id: kit.id,
 			tracking: 'batched'
@@ -152,11 +154,13 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 	it('incomplete when a line is unmet; expired stock does not count toward a line', async () => {
 		const kit = await goBag();
 		await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Flashlight',
 			parent_item_id: kit.id,
 			quantity: '1'
 		});
 		const water = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Water pouch',
 			parent_item_id: kit.id,
 			tracking: 'batched'
@@ -189,6 +193,7 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 	it('expiring today is not expired yet', async () => {
 		const kit = await createItem(ctx.svc, access, { name: 'Pouch', is_kit: '1' });
 		const meds = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Aspirin',
 			parent_item_id: kit.id,
 			tracking: 'batched'
@@ -199,7 +204,11 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 
 	it('due when a point on the kit or any content is due today or overdue', async () => {
 		const kit = await createItem(ctx.svc, access, { name: 'Radio kit', is_kit: '1' });
-		const radio = await createItem(ctx.svc, access, { name: 'Radio', parent_item_id: kit.id });
+		const radio = await createItem(ctx.svc, access, {
+			consumable: true,
+			name: 'Radio',
+			parent_item_id: kit.id
+		});
 		const p = await createPoint(ctx.svc, access, radio.id, {
 			name: 'Crank',
 			interval_value: '1',
@@ -234,11 +243,13 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 			parent_item_id: outer.id
 		});
 		await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Bandages',
 			parent_item_id: inner.id,
 			quantity: '6'
 		});
 		const more = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Bandage roll',
 			parent_item_id: outer.id,
 			quantity: '4'
@@ -256,6 +267,7 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 		});
 		// an expired batch in the inner kit marks the outer kit expired too
 		const gauze = await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Gauze',
 			parent_item_id: inner.id,
 			tracking: 'batched'
@@ -288,6 +300,7 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 			kit_template_id: t.id
 		});
 		await createItem(ctx.svc, access, {
+			consumable: true,
 			name: 'Lantern',
 			parent_item_id: kit.id,
 			quantity: '1',
@@ -305,7 +318,7 @@ describe('kit status = worst of expired > incomplete > due > ok', () => {
 	});
 
 	it('kitStatus refuses non-kits', async () => {
-		const plain = await createItem(ctx.svc, access, { name: 'Rope' });
+		const plain = await createItem(ctx.svc, access, { consumable: true, name: 'Rope' });
 		await expect(kitStatus(ctx.svc, access, plain.id)).rejects.toMatchObject({
 			code: 'validation'
 		});

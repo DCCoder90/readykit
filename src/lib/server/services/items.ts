@@ -42,6 +42,8 @@ export const itemInput = z
 		needs_first_test: boolish.default(false),
 		is_kit: boolish.default(false),
 		kit_template_id: optId,
+		/** used up over time; only consumable items can be used (D-105) */
+		consumable: boolish.default(false),
 		tags: z
 			.preprocess(
 				(v): unknown[] => (v == null ? [] : Array.isArray(v) ? (v as unknown[]) : [v]),
@@ -57,6 +59,13 @@ export const itemInput = z
 				code: 'custom',
 				path: ['parent_item_id'],
 				message: 'an item is either in a location or inside a kit'
+			});
+		}
+		if (v.is_kit && v.consumable) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['consumable'],
+				message: 'a kit is not consumable (its contents can be)'
 			});
 		}
 		if ((v.size_amount ?? null) !== null) {
@@ -231,6 +240,7 @@ export async function createItem(svc: Svc, access: Access, raw: unknown): Promis
 			needs_first_test: data.needs_first_test ? 1 : 0,
 			is_kit: data.is_kit ? 1 : 0,
 			kit_template_id: data.is_kit ? await assertTemplate(s, access, data.kit_template_id) : null,
+			consumable: data.consumable ? 1 : 0,
 			created_at: now,
 			updated_at: now,
 			deleted_at: null
@@ -277,6 +287,7 @@ export async function updateItem(
 			needs_first_test: data.needs_first_test ? 1 : 0,
 			is_kit: data.is_kit ? 1 : 0,
 			kit_template_id: data.is_kit ? await assertTemplate(s, access, data.kit_template_id) : null,
+			consumable: data.consumable ? 1 : 0,
 			updated_at: now
 		};
 		if (!after.is_kit && before.is_kit) {
@@ -584,6 +595,8 @@ export interface ItemFilters {
 	status?: 'active' | 'on_order' | 'retired';
 	parentItemId?: string;
 	kitsOnly?: boolean;
+	/** only consumable (true) or only non-consumable (false) items */
+	consumable?: boolean;
 	q?: string;
 	limit?: number;
 	/** only items on this dashboard attention list (same rules as `dashboard()`) */
@@ -738,6 +751,7 @@ export async function listItems(
 	if (f.status) q = q.where('i.status', '=', f.status);
 	if (f.parentItemId) q = q.where('i.parent_item_id', '=', f.parentItemId);
 	if (f.kitsOnly) q = q.where('i.is_kit', '=', 1);
+	if (f.consumable !== undefined) q = q.where('i.consumable', '=', f.consumable ? 1 : 0);
 	const s = f.sort;
 	if (s?.key === 'updated') q = q.orderBy('i.updated_at', s.dir);
 	else if (s?.key === 'location')
