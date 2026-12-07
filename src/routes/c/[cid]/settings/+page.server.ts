@@ -16,6 +16,7 @@ import {
 } from '#lib/server/services/notifiers.ts';
 import { act, collectionAccess, formObject } from '#lib/server/web.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { timeZoneOptions } from '#lib/dates.ts';
 
 export const load: PageServerLoad = async (event) => {
 	const access = await collectionAccess(event);
@@ -23,7 +24,7 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		members: await listMembers(event.locals.app.svc, access),
 		notifiers: await listNotifiers(event.locals.app.svc, access),
-		timezones: Intl.supportedValuesOf('timeZone'),
+		timezones: timeZoneOptions(),
 		appUrlMissing: !event.locals.app.config.appUrl
 	};
 };

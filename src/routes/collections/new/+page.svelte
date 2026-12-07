@@ -7,7 +7,9 @@
 	let { data, form }: PageProps = $props();
 	let timezone = $state('UTC');
 	onMount(() => {
-		timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+		// the browser's zone when the list has it (an alias such as Etc/UTC may not be there)
+		const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		if (own && data.timezones.includes(own)) timezone = own;
 	});
 </script>
 

@@ -43,6 +43,15 @@ export function isValidTimeZone(tz: string): boolean {
 	}
 }
 
+/**
+ * Time zones offered in forms: the IANA zones the runtime knows, with `UTC` first. Node's
+ * `Intl.supportedValuesOf('timeZone')` leaves `UTC` out, so a browser set to UTC (servers, CI,
+ * some Linux desktops) had nothing selected and could not create a collection.
+ */
+export function timeZoneOptions(): string[] {
+	return ['UTC', ...Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC')];
+}
+
 function parts(date: string): [number, number, number] {
 	const [y, m, d] = date.split('-').map(Number);
 	return [y, m, d];
