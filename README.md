@@ -113,3 +113,10 @@ modified version for others over a network, you must offer them its source.
 > a schedule you choose. It cannot tell whether a fire extinguisher, a medication, a battery or a
 > water supply is actually safe to rely on. Follow the manufacturer's instructions and the advice of
 > qualified people.
+
+## How readykit was built
+
+readykit was coded by AI with human guidance. A person set the direction, made the design
+decisions, reviewed the changes and tested the app in real use; the code, tests and documentation
+were written by an AI coding assistant. Every change passes the same automated checks (type checks,
+linting, and unit, integration and browser tests on SQLite and PostgreSQL) before it is released.
