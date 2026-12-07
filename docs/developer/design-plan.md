@@ -1,6 +1,6 @@
 # readykit — open-source preparedness inventory & inspection app
 
-> Design plan. The "Decisions", "Rules", "Release split" and "Deferred" sections are binding for v0.1–v0.3. Implementation choices made where the plan is silent are recorded in [DECISIONS.md](DECISIONS.md).
+> Design plan. The "Decisions", "Rules", "Release split" and "Deferred" sections are binding for v0.1–v0.3. Implementation choices made where the plan is silent are recorded in [decisions](decisions.md).
 
 ## Context
 

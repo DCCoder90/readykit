@@ -15,7 +15,7 @@ export interface DigestItem {
 }
 
 export interface Digest {
-	/** documented webhook payload: see README › Webhook payload */
+	/** documented webhook payload: see docs/self-hosting/notifications.md */
 	event: 'digest' | 'test';
 	collection: { id: string; name: string };
 	generated_at: string;

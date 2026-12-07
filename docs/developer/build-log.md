@@ -1,7 +1,7 @@
 # Build progress
 
 Working memory for the v0.1–v0.3 build (plan phases 1–8). When resuming, read
-[PLAN.md](PLAN.md), this file and [DECISIONS.md](DECISIONS.md) first.
+[the design plan](design-plan.md), this file and [decisions](decisions.md) first.
 
 ## How to run the gate
 

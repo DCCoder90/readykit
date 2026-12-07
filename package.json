@@ -23,7 +23,8 @@
 		"test:e2e": "playwright test",
 		"gate": "npm run check && npm run lint && npm run test:coverage && npm run build && npm run test:e2e",
 		"i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy baseLocale",
-		"coverage:report": "node scripts/coverage-report.js"
+		"coverage:report": "node scripts/coverage-report.js",
+		"docs:screenshots": "playwright test -c playwright.docs.config.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -76,5 +77,10 @@
 	"description": "Self-hosted preparedness inventory & inspection app",
 	"engines": {
 		"node": ">=22.17"
+	},
+	"license": "AGPL-3.0-only",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/DCCoder90/readykit.git"
 	}
 }

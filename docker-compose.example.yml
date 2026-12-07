@@ -2,7 +2,7 @@
 #   docker run -d -p 3000:3000 -v readykit-data:/data readykit
 services:
   readykit:
-    image: readykit:latest # or your registry/readykit:<version>
+    image: ghcr.io/dccoder90/readykit:0.7 # or a readykit image you built yourself
     restart: unless-stopped
     ports: ['3000:3000']
     environment:
@@ -21,7 +21,7 @@ services:
       # OIDC_PROVIDER_NAME: Home SSO
       # OIDC_REQUIRED_CLAIM: groups
       # OIDC_REQUIRED_VALUE: readykit
-      # All variables: see README.md › Configuration
+      # All variables: see docs/self-hosting/configuration.md
     volumes:
       - readykit-data:/data
     depends_on:

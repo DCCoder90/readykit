@@ -1,6 +1,6 @@
 # Implementation decisions
 
-Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reason. The plan's
+Choices made where [the design plan](design-plan.md) is silent or ambiguous, each with the reason. The plan's
 "Decisions", "Rules", "Release split" and "Deferred" sections are binding and are not repeated here.
 
 ## Toolchain

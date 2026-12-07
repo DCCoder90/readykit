@@ -1,5 +1,5 @@
 /**
- * Kysely table types. Portable storage rules (see docs/DECISIONS.md):
+ * Kysely table types. Portable storage rules (see docs/developer/decisions.md):
  * - dates are ISO `YYYY-MM-DD` text, timestamps ISO-8601 UTC text
  * - ids are UUIDv7 text
  * - booleans are INTEGER 0/1

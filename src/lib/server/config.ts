@@ -2,7 +2,7 @@
  * Runtime configuration. Every setting is an environment variable with a
  * sensible default so that `docker run -v data:/data readykit` works with
  * SQLite and local file storage out of the box. Every variable here is
- * documented in README.md ("Configuration").
+ * documented in docs/self-hosting/configuration.md.
  */
 import { z } from 'zod';
 import path from 'node:path';

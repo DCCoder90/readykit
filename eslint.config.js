@@ -27,7 +27,7 @@ export default defineConfig(
 			'no-undef': 'off',
 			'@typescript-eslint/no-explicit-any': 'error',
 			// readykit is always served from the root of its own origin (no `paths.base`, see
-			// docs/DECISIONS.md D-19), so plain hrefs are correct and resolve() would only add noise.
+			// docs/developer/decisions.md D-19), so plain hrefs are correct and resolve() would only add noise.
 			'svelte/no-navigation-without-resolve': 'off',
 			'@typescript-eslint/no-unused-vars': [
 				'error',
