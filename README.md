@@ -14,8 +14,9 @@ offline.
 - **Locations** nested as deep as you like (site › room › shelf › bin), each with a QR label.
 - **Items**, either simple (a count) or batched (lots with their own expiry and quantity). Sizes and
   units can be metric or US customary, per person.
-- **Kits** (a go-bag, a first-aid box) with required contents from reusable templates, and a status
-  of complete, incomplete or expired.
+- **Kits** (a go-bag, a first-aid box): each item's minimum is the kit's checklist (set them all
+  from today's counts in one click), with optional reusable templates for kits you build to a
+  standard, and a status of complete, incomplete or expired. Move many items into a kit at once.
 - **Inspections**: recurring checks on items ("press test", "check pressure gauge") with due dates
   and history. **Inspect** on any item records a check at any time: one of its scheduled checks
   (done early, it counts as done) or a general check without a schedule.

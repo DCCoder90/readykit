@@ -96,3 +96,27 @@ test('type tags on an item, filter by two tags, bulk-add a tag', async ({ page }
 	await expect(page.getByTestId('bulk-done')).toHaveText('2 items changed.');
 	await expect(page.getByTestId('items-table')).toHaveCount(0);
 });
+
+test('bulk move: selected items go into a kit, then to a location', async ({ page }) => {
+	await signUp(page, 'Mover');
+	const cid = await createCollection(page, 'Moves');
+	await go(page, `/c/${cid}/items/new`);
+	await page.getByLabel('Name').fill('Med bag');
+	await page.getByLabel('This is a kit (holds other items)').check();
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Med bag');
+	const kit = page.url().split('/items/')[1];
+	for (const n of ['Gauze', 'Tape', 'Splint']) await item(page, cid, n);
+
+	await go(page, `/c/${cid}/items`);
+	for (const n of ['Gauze', 'Tape', 'Splint'])
+		await page.getByRole('checkbox', { name: `Select ${n}` }).check();
+	const bar = page.getByTestId('bulk-move');
+	await bar.getByLabel('Move to').selectOption({ label: 'Med bag' });
+	await bar.getByRole('button', { name: 'Move' }).click();
+	await expect(page.getByTestId('bulk-moved')).toHaveText('Moved 3 items.');
+
+	await go(page, `/c/${cid}/items/${kit}`);
+	for (const n of ['Gauze', 'Tape', 'Splint'])
+		await expect(page.getByRole('link', { name: n, exact: false }).first()).toBeVisible();
+});

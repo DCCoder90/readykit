@@ -575,6 +575,21 @@ Decisions D-107 to D-109.
 Gate (both databases): check 0/0 · lint clean · vitest 650 tests in 83 files · coverage (lines)
 94.6% · build · e2e 108 (41 + 41 phone, 12 + 12 desktop, 2 setup).
 
+### 9.13 — Kits checked against minimums, bulk move (v0.7.0) ✅
+
+| Requirement                                                                               | Where                                            | Tested by                                                                           |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Kit status lists contents below their minimum (non-expired stock), counts unchecked items | `services/kits.ts`, item page, `offline/`        | `integration/kit-minimums.test.ts`, e2e `kits.e2e.ts`                               |
+| "Set minimums to current counts" (blanks or replace), API `items/{id}/minimums`           | `services/kits.ts`, item page, `api-handlers.ts` | `integration/kit-minimums.test.ts`, `integration/api-v1.test.ts`, e2e `kits.e2e.ts` |
+| "Save contents as template"                                                               | `services/kits.ts`, item page                    | `integration/kit-minimums.test.ts`                                                  |
+| Bulk "Move to" a location or kit                                                          | `services/items.ts`, `items/+page.*`             | `integration/kit-minimums.test.ts`, e2e `desktop/tags.e2e.ts`                       |
+| Version 0.7.0                                                                             | `package.json`                                   | —                                                                                   |
+
+Decision D-110.
+
+Gate (both databases): check 0/0 · lint clean · vitest 664 tests in 85 files · coverage (lines)
+94.7% · build · e2e 112 (42 + 42 phone, 13 + 13 desktop, 2 setup).
+
 ### Phase 9 summary
 
 - 8 sub-phases (9.1–9.8), each committed after a passing gate. Two additive migrations:

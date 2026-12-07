@@ -5,7 +5,7 @@ import { listAttachments } from '#lib/server/services/attachments.ts';
 import { listHistory } from '#lib/server/services/history.ts';
 import { createPoint, listPoints } from '#lib/server/services/inspections.ts';
 import { todayIn } from '#lib/server/services/time.ts';
-import { kitStatus } from '#lib/server/services/kits.ts';
+import { kitStatus, setKitMinimums, templateFromKit } from '#lib/server/services/kits.ts';
 import { listUsage } from '#lib/server/services/usage.ts';
 import { itemAmount, toSystem } from '#lib/server/services/units.ts';
 import { act, collectionAccess, formObject, guard } from '#lib/server/web.ts';
@@ -99,6 +99,26 @@ export const actions: Actions = {
 			removeBarcode(event.locals.app.svc, access, String(values.barcode_id))
 		);
 		return r.ok ? { ok: true } : r.failure;
+	},
+	setMinimums: async (event) => {
+		const access = await collectionAccess(event);
+		const values = await v(event);
+		const r = await act(() =>
+			setKitMinimums(event.locals.app.svc, access, event.params.id, {
+				replace: values.replace === 'on'
+			})
+		);
+		return r.ok ? { minimumsSet: r.value.changed } : r.failure;
+	},
+	saveTemplate: async (event) => {
+		const access = await collectionAccess(event);
+		const values = await v(event);
+		const r = await act(
+			() => templateFromKit(event.locals.app.svc, access, event.params.id, values.name),
+			values
+		);
+		if (!r.ok) return r.failure;
+		redirect(303, `/c/${access.collectionId}/templates/${r.value.id}`);
 	},
 	deleteBatch: async (event) => {
 		const access = await collectionAccess(event);

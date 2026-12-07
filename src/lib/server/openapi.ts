@@ -375,6 +375,13 @@ function collectionOps(): Record<string, Record<string, Op>> {
 		'/items/{id}/restock': {
 			post: write('Flag or clear "needs restocking"', ref('RestockInput'), ['id'])
 		},
+		'/items/{id}/minimums': {
+			post: write(
+				"A kit: set each content item's minimum to its current count; returns { changed }",
+				obj({ replace: { type: 'boolean' } }, []),
+				['id']
+			)
+		},
 		'/items/{id}/inspect': {
 			post: write(
 				'Inspect now: `point` is one of the item\'s point ids or "general"',

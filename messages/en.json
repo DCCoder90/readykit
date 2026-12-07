@@ -336,12 +336,78 @@
 	"kit_ok": "OK",
 	"kit_status_title": "Kit status",
 	"kit_template_used": "Checklist: {name}",
-	"kit_no_template": "No template — choose one when editing the kit to get a checklist.",
 	"kit_line_count": "{have} / {required}",
 	"kit_line_met": "complete",
 	"kit_line_unmet": "missing",
 	"kit_expired_contents": "Expired contents",
 	"kit_due_contents": "Due inspections",
+	"kit_short_title": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 item below its minimum",
+				"countPlural=other": "{count} items below their minimum"
+			}
+		}
+	],
+	"kit_short_count": "{have} of {min}",
+	"kit_all_at_min": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "Its 1 item is at or above its minimum.",
+				"countPlural=other": "All {count} items are at or above their minimum."
+			}
+		}
+	],
+	"kit_no_min": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "1 item has no minimum, so it is not checked.",
+				"countPlural=other": "{count} items have no minimum, so they are not checked."
+			}
+		}
+	],
+	"kit_set_minimums": "Set minimums to current counts",
+	"kit_set_minimums_hint": "Each item's minimum becomes what it holds now, so the kit page shows anything that drops below it. Change single minimums on each item.",
+	"kit_set_minimums_replace": "Replace existing minimums",
+	"kit_set_minimums_done": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "Set the minimum on 1 item.",
+				"countPlural=other": "Set minimums on {count} items."
+			}
+		}
+	],
+	"kit_save_template": "Save contents as template",
+	"kit_save_template_hint": "For a kit you build more than once: the template lists these items at their minimums. This kit keeps its minimums.",
+	"kit_template_name": "Template name",
 	"use_action": "Use",
 	"use_title": "Use: {name}",
 	"use_choose_batches": "Which batch did you use?",
@@ -971,6 +1037,27 @@
 	"tags_bulk_remove": "Remove tags",
 	"tags_bulk_submit": "Change tags",
 	"tags_bulk_clear": "Clear selection",
+	"bulk_move_label": "Move the selected items",
+	"bulk_move_target": "Move to",
+	"bulk_move_choose": "Choose a location or kit",
+	"bulk_move_locations": "Locations",
+	"bulk_move_kits": "Kits",
+	"bulk_move_submit": "Move",
+	"bulk_move_done": [
+		{
+			"declarations": [
+				"input count",
+				"local countPlural = count: plural"
+			],
+			"selectors": [
+				"countPlural"
+			],
+			"match": {
+				"countPlural=one": "Moved 1 item.",
+				"countPlural=other": "Moved {count} items."
+			}
+		}
+	],
 	"tags_bulk_done": [
 		{
 			"declarations": [

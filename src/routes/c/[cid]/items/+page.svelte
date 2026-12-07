@@ -323,6 +323,11 @@
 	{:else}
 		<p class="empty">{m.search_no_results()}</p>
 	{/if}
+	{#if form && 'bulkMoved' in form}
+		<p class="ok small" role="status" data-testid="bulk-moved">
+			{m.bulk_move_done({ count: Number(form.bulkMoved) })}
+		</p>
+	{/if}
 	{#if form && 'bulkChanged' in form}
 		<p class="ok small" role="status" data-testid="bulk-done">
 			{m.tags_bulk_done({ count: Number(form.bulkChanged) })}
@@ -366,6 +371,35 @@
 					inputId="bulk-remove"
 				/>
 				<button class="primary" type="submit">{m.tags_bulk_submit()}</button>
+			</div>
+		</form>
+		<form
+			method="post"
+			action={data.viewQuery ? `?${data.viewQuery}&/bulkMove` : '?/bulkMove'}
+			class="card bulkbar"
+			aria-label={m.bulk_move_label()}
+			data-testid="bulk-move"
+			use:enhance={() =>
+				async ({ result, update }) => {
+					await update();
+					if (result.type === 'success') picked = [];
+				}}
+		>
+			{#each selected as id (id)}<input type="hidden" name="item_id" value={id} />{/each}
+			<div class="row">
+				<label for="bulk-target">{m.bulk_move_target()}</label>
+				<select id="bulk-target" name="target" required>
+					<option value="">{m.bulk_move_choose()}</option>
+					<optgroup label={m.bulk_move_locations()}>
+						<LocationOptions tree={data.tree} />
+					</optgroup>
+					{#if data.kits.length}
+						<optgroup label={m.bulk_move_kits()}>
+							{#each data.kits as k (k.id)}<option value="kit:{k.id}">{k.name}</option>{/each}
+						</optgroup>
+					{/if}
+				</select>
+				<button class="primary" type="submit">{m.bulk_move_submit()}</button>
 			</div>
 		</form>
 	{/if}

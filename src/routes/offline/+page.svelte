@@ -319,6 +319,19 @@
 									{/each}
 								</ul>
 							{/if}
+							{#if kit.short?.length}
+								<h3>{m.kit_short_title({ count: kit.short.length })}</h3>
+								<ul class="list" data-testid="offline-kit-short">
+									{#each kit.short as s, n (n)}
+										<li class="row spread">
+											<span>{s.name}</span>
+											<span class="badge incomplete">
+												{m.kit_short_count({ have: fmtNumber(s.have), min: fmtNumber(s.min) })}
+											</span>
+										</li>
+									{/each}
+								</ul>
+							{/if}
 							<h3>{m.kit_contents()}</h3>
 							<ul class="list">
 								{#each contentsOf(col, item.id) as c (c.id)}

@@ -28,7 +28,7 @@ import {
 	recordInspection,
 	updatePoint
 } from './services/inspections.ts';
-import { kitStatus, allKitStatuses } from './services/kits.ts';
+import { kitStatus, allKitStatuses, setKitMinimums } from './services/kits.ts';
 import {
 	createLocation,
 	deleteLocation,
@@ -196,6 +196,14 @@ export const itemRestock = {
 	POST: api<Ev>(async (e, access) => ({
 		item: await setRestock(svcOf(e), access, param(e, 'id'), await jsonBody(e.request))
 	}))
+};
+
+export const itemMinimums = {
+	/** A kit's contents: set each minimum to the current count (`{ replace: true }` overwrites). */
+	POST: api<Ev>(async (e, access) => {
+		const body = await jsonBody(e.request);
+		return setKitMinimums(svcOf(e), access, param(e, 'id'), { replace: body.replace === true });
+	})
 };
 
 export const itemInspect = {

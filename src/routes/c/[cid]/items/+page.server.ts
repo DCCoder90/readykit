@@ -15,7 +15,7 @@ import { primaryPhotos } from '#lib/server/services/attachments.ts';
 import { todayIn } from '#lib/server/services/time.ts';
 import { dateOfTimestamp } from '#lib/dates.ts';
 import { createView } from '#lib/server/services/views.ts';
-import { bulkTagItems } from '#lib/server/services/items.ts';
+import { bulkMoveItems, bulkTagItems, listItems } from '#lib/server/services/items.ts';
 import { canWrite } from '#lib/server/services/context.ts';
 import { newTagValue, splitTagText } from '#lib/tags.ts';
 import { act, collectionAccess, field, formObject } from '#lib/server/web.ts';
@@ -122,7 +122,11 @@ export const load: PageServerLoad = async (event) => {
 		categories: await listTaxonomy(svc, access, 'category'),
 		tags: await listTaxonomy(svc, access, 'tag'),
 		/** tag ids per listed item (offered by "Remove tags" for the selected items) */
-		itemTags: canWrite(access) ? await tagsByItem(rows.map((r) => r.id)) : {}
+		itemTags: canWrite(access) ? await tagsByItem(rows.map((r) => r.id)) : {},
+		/** kits offered by "Move to" */
+		kits: canWrite(access)
+			? (await listItems(svc, access, { kitsOnly: true })).map((k) => ({ id: k.id, name: k.name }))
+			: []
 	};
 };
 
@@ -152,5 +156,14 @@ export const actions: Actions = {
 		};
 		const r = await act(() => bulkTagItems(event.locals.app.svc, access, input));
 		return r.ok ? { bulkChanged: r.value.changed } : r.failure;
+	},
+	/** Bulk move (D-110): the selected items to one location, or into a kit (`kit:<id>`). */
+	bulkMove: async (event) => {
+		const access = await collectionAccess(event);
+		const fd = await event.request.formData();
+		const values = formObject(fd, ['item_id']);
+		const input = { itemIds: values.item_id, target: field(fd, 'target') };
+		const r = await act(() => bulkMoveItems(event.locals.app.svc, access, input));
+		return r.ok ? { bulkMoved: r.value.moved } : r.failure;
 	}
 };

@@ -1,18 +1,19 @@
 /**
  * Kit status (PLAN › Rules › Kits): the worst of
  *   expired    — a content batch is past its effective expiry and still holds something
- *   incomplete — a template line is unmet, counting only non-expired matching contents
+ *   incomplete — a template line is unmet, or a content item is below its minimum quantity
+ *                (D-110), counting only non-expired stock
  *   due        — a point on the kit or any content is due today or overdue
  *   ok
  * Contents are all live, non-retired descendants (kits inside kits count).
  */
 import { AppError } from '../errors.ts';
-import { assertRead, type Access, type Svc } from './context.ts';
+import { assertRead, assertWrite, tx, type Access, type Svc } from './context.ts';
 import { effectiveExpiry } from './batches.ts';
-import { descendantIds, getItem } from './items.ts';
+import { descendantIds, getItem, patchItem, quantities } from './items.ts';
 import { matchables, matches } from './match.ts';
 import { addQty } from './qty.ts';
-import { getTemplate, type TemplateLine } from './templates.ts';
+import { createTemplate, getTemplate, type Template, type TemplateLine } from './templates.ts';
 import { todayIn } from './time.ts';
 
 export type KitState = 'expired' | 'incomplete' | 'due' | 'ok';
@@ -36,6 +37,11 @@ export interface KitStatus {
 		effective_expiry: string;
 	}[];
 	lines: KitLineStatus[];
+	/** contents with a minimum quantity that have less (non-expired) than it */
+	short: { item_id: string; name: string; have: number; min: number }[];
+	/** contents checked against a minimum, and those without one (kits inside are not counted) */
+	checked: number;
+	unchecked: number;
 	due: {
 		point_id: string;
 		point_name: string;
@@ -56,7 +62,7 @@ export async function kitStatus(svc: Svc, access: Access, kitId: string): Promis
 	const contents = ids.length
 		? await svc.db
 				.selectFrom('items')
-				.select(['id', 'name', 'category_id', 'tracking', 'quantity'])
+				.select(['id', 'name', 'category_id', 'tracking', 'quantity', 'min_quantity', 'is_kit'])
 				.where('id', 'in', ids)
 				.where('deleted_at', 'is', null)
 				.where('status', '!=', 'retired')
@@ -118,6 +124,22 @@ export async function kitStatus(svc: Svc, access: Access, kitId: string): Promis
 		};
 	});
 
+	const short: KitStatus['short'] = [];
+	let checked = 0;
+	let unchecked = 0;
+	for (const c of contents) {
+		if (c.is_kit) continue;
+		if (c.min_quantity === null) {
+			unchecked++;
+			continue;
+		}
+		checked++;
+		const have = usable.get(c.id) ?? 0;
+		if (have < c.min_quantity)
+			short.push({ item_id: c.id, name: c.name, have, min: c.min_quantity });
+	}
+	short.sort((a, b) => a.name.localeCompare(b.name));
+
 	const points = await svc.db
 		.selectFrom('inspection_points as p')
 		.innerJoin('items as i', 'i.id', 'p.item_id')
@@ -138,7 +160,7 @@ export async function kitStatus(svc: Svc, access: Access, kitId: string): Promis
 
 	const status: KitState = expired.length
 		? 'expired'
-		: lines.some((l) => !l.met)
+		: lines.some((l) => !l.met) || short.length
 			? 'incomplete'
 			: due.length
 				? 'due'
@@ -147,6 +169,9 @@ export async function kitStatus(svc: Svc, access: Access, kitId: string): Promis
 		status,
 		expired,
 		lines,
+		short,
+		checked,
+		unchecked,
 		due,
 		template: template ? { id: template.id, name: template.name } : null
 	};
@@ -171,4 +196,87 @@ export async function allKitStatuses(
 	for (const k of kits)
 		out.push({ id: k.id, name: k.name, status: (await kitStatus(svc, access, k.id)).status });
 	return out;
+}
+
+/** Live, non-retired, non-kit contents of a kit (nested kits' contents included). */
+async function kitContents(svc: Svc, access: Access, kitId: string) {
+	const kit = await getItem(svc, access, kitId);
+	if (!kit.is_kit) throw new AppError('validation', 'not a kit');
+	const ids = await descendantIds(svc, kitId);
+	if (!ids.length) return [];
+	return svc.db
+		.selectFrom('items')
+		.select(['id', 'name', 'tracking', 'quantity', 'min_quantity'])
+		.where('id', 'in', ids)
+		.where('collection_id', '=', access.collectionId)
+		.where('deleted_at', 'is', null)
+		.where('status', '!=', 'retired')
+		.where('is_kit', '=', 0)
+		.orderBy('name')
+		.execute();
+}
+
+/**
+ * "Set minimums to current counts" (D-110): each content item's minimum becomes what it holds now
+ * (expired batches included: they still say what a full kit holds). Only items without a minimum,
+ * unless `replace`; items holding nothing are skipped. Through patchItem, so history and the auto
+ * shopping list follow.
+ */
+export async function setKitMinimums(
+	svc: Svc,
+	access: Access,
+	kitId: string,
+	opts: { replace?: boolean } = {}
+): Promise<{ changed: number }> {
+	assertWrite(access);
+	return tx(svc, async (s) => {
+		const contents = await kitContents(s, access, kitId);
+		const qty = await quantities(s, contents);
+		let changed = 0;
+		for (const c of contents) {
+			const have = qty.get(c.id) ?? 0;
+			if (have <= 0) continue;
+			if (c.min_quantity !== null && (!opts.replace || c.min_quantity === have)) continue;
+			await patchItem(s, access, c.id, { min_quantity: have });
+			changed++;
+		}
+		return { changed };
+	});
+}
+
+/**
+ * "Save contents as template" (D-110): one line per content item, matched by its name, requiring
+ * its minimum (or its current count). The template is not attached to this kit.
+ */
+export async function templateFromKit(
+	svc: Svc,
+	access: Access,
+	kitId: string,
+	name: unknown
+): Promise<Template> {
+	assertWrite(access);
+	return tx(svc, async (s) => {
+		const contents = await kitContents(s, access, kitId);
+		if (!contents.length) throw new AppError('validation', 'the kit is empty');
+		const qty = await quantities(s, contents);
+		const lines = contents.map((c) => {
+			// a line matches by name, so it must not also count another item in the kit
+			const others = contents.filter(
+				(o) =>
+					o.id !== c.id &&
+					matches({ nameContains: c.name }, { name: o.name, category_id: null, tagIds: [] })
+			);
+			if (others.length)
+				throw new AppError(
+					'validation',
+					`"${c.name}" would also count ${others.map((o) => `"${o.name}"`).join(', ')}: rename one first`
+				);
+			return {
+				label: c.name,
+				required_qty: Math.max(c.min_quantity ?? qty.get(c.id) ?? 0, 1),
+				match: { nameContains: c.name }
+			};
+		});
+		return createTemplate(s, access, { name, lines });
+	});
 }

@@ -259,6 +259,41 @@ describe('API v1', () => {
 			expect(r.status).toBe(403);
 		});
 
+		it("sets a kit's minimums to its current counts", async () => {
+			const kit = await createItem(ctx.svc, owner, { name: 'API kit', is_kit: '1' });
+			const inside = await createItem(ctx.svc, owner, {
+				name: 'Bandages',
+				parent_item_id: kit.id,
+				quantity: '12'
+			});
+			const r = await call(h.itemMinimums.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), id: kit.id }
+			});
+			expect(r).toEqual({ status: 200, body: { changed: 1 } });
+			expect((await getItem(ctx.svc, owner, inside.id)).min_quantity).toBe(12);
+			const again = await call(h.itemMinimums.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), id: kit.id },
+				body: { replace: true }
+			});
+			expect(again.body).toEqual({ changed: 0 });
+			const notKit = await call(h.itemMinimums.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), id: inside.id }
+			});
+			expect(notKit.status).toBe(400);
+			const read = await call(h.itemMinimums.POST, {
+				token: accountRead,
+				method: 'POST',
+				params: { ...cidOf(), id: kit.id }
+			});
+			expect(read.status).toBe(403);
+		});
+
 		it('locations, categories, tags, points, batches and shopping', async () => {
 			const t = accountWrite;
 			const loc = await call(h.locations.POST, {

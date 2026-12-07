@@ -66,6 +66,8 @@ export interface SnapshotCollection {
 		status: 'expired' | 'incomplete' | 'due' | 'ok';
 		template: string | null;
 		lines: { label: string; have: number; required: number; met: boolean }[];
+		/** contents below their minimum (D-110); absent in snapshots saved before 0.7.0 */
+		short?: { name: string; have: number; min: number }[];
 	}[];
 	groups: {
 		id: string;

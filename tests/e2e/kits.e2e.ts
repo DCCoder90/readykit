@@ -58,3 +58,36 @@ test('kit with a template: checklist, status, dashboard', async ({ page }) => {
 	await go(page, `/c/${cid}`);
 	await expect(page.getByTestId('all-clear')).toBeVisible();
 });
+
+test('a kit without a template: set minimums, run low, see it short', async ({ page }) => {
+	await signUp(page, 'Kit Minimums');
+	const cid = await createCollection(page, 'Minimums');
+	const kit = await newItem(page, cid, 'Hiking bag', { isKit: true });
+	const gauze = await newItem(page, cid, 'Trail mix', { kit, quantity: '4' });
+	await newItem(page, cid, 'Pocket knife', { kit, quantity: '1' });
+
+	await go(page, `/c/${cid}/items/${kit}`);
+	await expect(page.getByTestId('kit-no-min')).toHaveText(
+		'2 items have no minimum, so they are not checked.'
+	);
+	await page.getByRole('button', { name: 'Set minimums to current counts' }).click();
+	await expect(page.getByTestId('minimums-done')).toHaveText('Set minimums on 2 items.');
+	await expect(page.getByTestId('kit-at-min')).toContainText(
+		'All 2 items are at or above their minimum.'
+	);
+	await expect(page.getByTestId('kit-no-min')).toHaveCount(0);
+	await expect(page.getByTestId('kit-status')).toHaveText('OK');
+
+	// one pad used: the count drops below the minimum
+	await go(page, `/c/${cid}/items/${gauze}/edit`);
+	await page.getByLabel('Quantity').fill('3');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trail mix');
+
+	await go(page, `/c/${cid}/items/${kit}`);
+	await expect(page.getByTestId('kit-status')).toHaveText('Incomplete');
+	await expect(page.getByTestId('kit-short')).toContainText('Trail mix');
+	await expect(page.getByTestId('kit-short')).toContainText('3 of 4');
+	await go(page, `/c/${cid}`);
+	await expect(page.getByTestId('dash-kits')).toContainText('Hiking bag');
+});

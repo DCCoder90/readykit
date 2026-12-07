@@ -542,6 +542,37 @@ export async function moveItem(
 	});
 }
 
+const bulkMoveInput = z.object({
+	itemIds: bulkTagInput.shape.itemIds,
+	/** a location id, or `kit:<id>` for a kit */
+	target: z.string().trim().min(1, 'choose where to move them').max(80)
+});
+
+/**
+ * Moves several items to one location or into one kit (D-110), each like `moveItem` (history,
+ * cycle check). Items already there are skipped. All or nothing.
+ */
+export async function bulkMoveItems(
+	svc: Svc,
+	access: Access,
+	raw: unknown
+): Promise<{ moved: number }> {
+	assertWrite(access);
+	const data = parse(bulkMoveInput, raw);
+	const kitId = data.target.startsWith('kit:') ? data.target.slice(4) : null;
+	const target = kitId ? { parent_item_id: kitId } : { location_id: data.target };
+	return tx(svc, async (s) => {
+		let moved = 0;
+		for (const id of [...new Set(data.itemIds)]) {
+			const item = await getItem(s, access, id);
+			if (kitId ? item.parent_item_id === kitId : item.location_id === data.target) continue;
+			await moveItem(s, access, id, target);
+			moved++;
+		}
+		return { moved };
+	});
+}
+
 /**
  * Soft delete. A kit's contents are trashed together with it (same `deleted_at`), so restoring the
  * kit restores exactly the contents that went with it.

@@ -97,6 +97,7 @@ async function collectionSnapshot(svc: Svc, access: Access): Promise<SnapshotCol
 			item_id: k.id,
 			status: s.status,
 			template: s.template?.name ?? null,
+			short: s.short.map((x) => ({ name: x.name, have: x.have, min: x.min })),
 			lines: s.lines.map((l) => ({
 				label: l.label,
 				have: l.have,

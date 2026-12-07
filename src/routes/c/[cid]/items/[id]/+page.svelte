@@ -196,8 +196,30 @@
 						</li>
 					{/each}
 				</ul>
-			{:else}
-				<p class="small muted">{m.kit_no_template()}</p>
+			{/if}
+			{#if data.kit.short.length}
+				<h3>{m.kit_short_title({ count: data.kit.short.length })}</h3>
+				<ul class="list" data-testid="kit-short">
+					{#each data.kit.short as s (s.item_id)}
+						<li>
+							<a class="rowlink" href="{base}/items/{s.item_id}">
+								<span>{s.name}</span><span class="badge incomplete">
+									{m.kit_short_count({ have: fmtNumber(s.have), min: fmtNumber(s.min) })}
+								</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{:else if data.kit.checked}
+				<p class="small" data-testid="kit-at-min">
+					<span aria-hidden="true">✓</span>
+					{m.kit_all_at_min({ count: data.kit.checked })}
+				</p>
+			{/if}
+			{#if data.kit.unchecked}
+				<p class="small muted" data-testid="kit-no-min">
+					{m.kit_no_min({ count: data.kit.unchecked })}
+				</p>
 			{/if}
 			{#if data.kit.expired.length}
 				<h3>{m.kit_expired_contents()}</h3>
@@ -226,6 +248,36 @@
 						</li>
 					{/each}
 				</ul>
+			{/if}
+			{#if form && 'minimumsSet' in form}
+				<p class="ok small" role="status" data-testid="minimums-done">
+					{m.kit_set_minimums_done({ count: Number(form.minimumsSet) })}
+				</p>
+			{/if}
+			{#if data.canWrite && data.contents.length}
+				<details open={data.kit.unchecked > 0}>
+					<summary>{m.kit_set_minimums()}</summary>
+					<form method="post" action="?/setMinimums" use:enhance class="stack">
+						<p class="small muted">{m.kit_set_minimums_hint()}</p>
+						{#if data.kit.checked}
+							<label class="check">
+								<input type="checkbox" name="replace" />{m.kit_set_minimums_replace()}
+							</label>
+						{/if}
+						<button class="primary" type="submit">{m.kit_set_minimums()}</button>
+					</form>
+				</details>
+				<details>
+					<summary>{m.kit_save_template()}</summary>
+					<form method="post" action="?/saveTemplate" use:enhance class="stack">
+						<p class="small muted">{m.kit_save_template_hint()}</p>
+						<div class="field">
+							<label for="template-name">{m.kit_template_name()}</label>
+							<input id="template-name" name="name" required defaultValue={item.name} />
+						</div>
+						<button type="submit">{m.kit_save_template()}</button>
+					</form>
+				</details>
 			{/if}
 		</section>
 	{/if}

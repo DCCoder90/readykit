@@ -569,3 +569,14 @@ Choices made where [PLAN.md](PLAN.md) is silent or ambiguous, each with the reas
   update also take names: `category`, `location` (a path) and `in_kit`; unknown categories
   and locations are created only with `create_missing: true`. DELETE moves to the trash;
   `POST items/{id}/restore` brings an item back.
+- **D-110 · A kit is checked against its contents' minimums.** Templates made every kit two
+  lists to keep in step (put an item in, then add a line matched by name) and a rename silently
+  broke a line. Now every content item with a minimum quantity is checked: below it (counting
+  only non-expired stock) the kit is incomplete and the item is listed as short; items without a
+  minimum are counted as "not checked". "Set minimums to current counts" on the kit page (and
+  `POST /collections/{cid}/items/{id}/minimums`) fills blanks with what each item holds now,
+  expired batches included, or replaces them all; items holding nothing are skipped. Minimums
+  already feed the shopping list, so a kit's restocking needs no extra wiring. Templates stay,
+  optional, for kits built to a standard; "Save contents as template" builds one from a kit
+  (refusing names that would match each other). The items list gains a bulk "Move to" a location
+  or kit, each move like a single one (history, no kit inside itself), all or nothing.
