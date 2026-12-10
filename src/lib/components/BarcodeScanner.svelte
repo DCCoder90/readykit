@@ -134,7 +134,6 @@
 			<input
 				type="file"
 				accept="image/*"
-				capture="environment"
 				class="visually-hidden"
 				onchange={(e) => void fromPhoto(e)}
 			/>
