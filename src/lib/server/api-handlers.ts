@@ -45,7 +45,17 @@ import {
 } from './services/taxonomy.ts';
 import { addShopping, listShopping, setShoppingStatus } from './services/shopping.ts';
 import { useItem } from './services/usage.ts';
-import { allGroupTotals } from './services/groups.ts';
+import { addBarcode, findByCode, listBarcodes, removeBarcode } from './services/barcodes.ts';
+import {
+	addGroupMember,
+	allGroupTotals,
+	createGroup,
+	deleteGroup,
+	getGroup,
+	removeGroupMember,
+	updateGroup
+} from './services/groups.ts';
+import { parseStoredGroupRule } from './services/match.ts';
 import { dashboard } from './services/dashboard.ts';
 import {
 	collectionStats,
@@ -263,6 +273,37 @@ export const batch = {
 	})
 };
 
+// ------------------------------------------------------------------ barcodes
+
+export const itemBarcodes = {
+	/** The codes on this item. */
+	GET: api<Ev>(async (e, access) => ({
+		barcodes: await listBarcodes(svcOf(e), access, param(e, 'id'))
+	})),
+	/** Attach a code: `{ code, symbology? }`. A code belongs to one live item per collection (409). */
+	POST: api<Ev>(
+		async (e, access) => ({
+			barcode: await addBarcode(svcOf(e), access, param(e, 'id'), await jsonBody(e.request))
+		}),
+		201
+	)
+};
+
+export const itemBarcode = {
+	/** Remove a code (a hard delete; the change history keeps it). */
+	DELETE: api<Ev>(async (e, access) => {
+		await removeBarcode(svcOf(e), access, param(e, 'bcid'));
+		return deleted;
+	})
+};
+
+export const collectionBarcode = {
+	/** Resolve a scanned code to the live item(s) in the collection carrying it. */
+	GET: api<Ev>(async (e, access) => ({
+		items: await findByCode(svcOf(e), access, param(e, 'code'))
+	}))
+};
+
 // ------------------------------------------------------------------ inspection points
 
 export const itemPoints = {
@@ -439,7 +480,62 @@ export const kits = {
 
 export const groups = {
 	/** Every group with its totals, target progress and days of supply. */
-	GET: api<Ev>(async (e, access) => ({ groups: await allGroupTotals(svcOf(e), access) }))
+	GET: api<Ev>(async (e, access) => ({ groups: await allGroupTotals(svcOf(e), access) })),
+	/** Create a group: `name`, `display_unit`, `membership` (manual|rule), optional `rule`, `target_amount`, `daily_need`, `pinned`. */
+	POST: api<Ev>(
+		async (e, access) => ({
+			group: await createGroup(svcOf(e), access, await jsonBody(e.request))
+		}),
+		201
+	)
+};
+
+export const group = {
+	/** Change only the fields sent (name, display_unit, target_amount, daily_need, rule, membership, pinned). */
+	PATCH: api<Ev>(async (e, access) => {
+		const svc = svcOf(e);
+		const g = await getGroup(svc, access, param(e, 'gid'));
+		const base: Record<string, unknown> = {
+			name: g.name,
+			description: g.description,
+			display_unit: g.display_unit,
+			membership: g.membership,
+			// the parsed rule object, so a partial PATCH that leaves it alone re-validates cleanly
+			rule: parseStoredGroupRule(g.rule) ?? undefined,
+			target_amount: g.target_amount,
+			daily_need: g.daily_need,
+			pinned: g.pinned
+		};
+		return {
+			group: await updateGroup(svc, access, g.id, overlay(base, await jsonBody(e.request)))
+		};
+	}),
+	DELETE: api<Ev>(async (e, access) => {
+		await deleteGroup(svcOf(e), access, param(e, 'gid'));
+		return deleted;
+	})
+};
+
+export const groupMembers = {
+	/** Add a manual member: `{ item_id }` (rule groups take their members from the rule). */
+	POST: api<Ev>(async (e, access) => {
+		const body = await jsonBody(e.request);
+		await addGroupMember(
+			svcOf(e),
+			access,
+			param(e, 'gid'),
+			typeof body.item_id === 'string' ? body.item_id : ''
+		);
+		return { ok: true };
+	}, 201)
+};
+
+export const groupMember = {
+	/** Remove a manual member. */
+	DELETE: api<Ev>(async (e, access) => {
+		await removeGroupMember(svcOf(e), access, param(e, 'gid'), param(e, 'iid'));
+		return deleted;
+	})
 };
 
 export const upcoming = {

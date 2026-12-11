@@ -13,6 +13,7 @@ import {
 import * as h from '#lib/server/api-handlers.ts';
 import { createCollection, listMembers, removeMember } from '#lib/server/services/collections.ts';
 import { createItem, getItem } from '#lib/server/services/items.ts';
+import { createGroup, getGroup } from '#lib/server/services/groups.ts';
 import { newId } from '#lib/server/ids.ts';
 import type { Access } from '#lib/server/services/context.ts';
 import { createTestCtx, ownerWithCollection, type TestCtx } from '../helpers/svc.ts';
@@ -469,6 +470,229 @@ describe('API v1', () => {
 				body: { rows: [{ name: '' }] }
 			});
 			expect(bad.status).toBe(400);
+		});
+	});
+
+	describe('barcodes (#2)', () => {
+		const cidOf = () => ({ cid: owner.collectionId });
+
+		it('write key adds, lists and removes a code; read key lists and resolves', async () => {
+			const item = await createItem(ctx.svc, owner, { name: 'Black beans' });
+			const added = await call(h.itemBarcodes.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), id: item.id },
+				body: { code: '4006381333931', symbology: 'ean13' }
+			});
+			expect(added.status).toBe(201);
+			expect(added.body.barcode).toMatchObject({
+				code: '4006381333931',
+				symbology: 'ean13',
+				item_id: item.id
+			});
+			const bcid = added.body.barcode.id as string;
+
+			// a read key can list the item's codes
+			const list = await call(h.itemBarcodes.GET, {
+				token: accountRead,
+				params: { ...cidOf(), id: item.id }
+			});
+			expect(list.body.barcodes.map((b: { code: string }) => b.code)).toEqual(['4006381333931']);
+
+			// a read key can resolve a code to the live item carrying it (same as the web scan page)
+			const resolved = await call(h.collectionBarcode.GET, {
+				token: accountRead,
+				params: { ...cidOf(), code: '4006381333931' }
+			});
+			expect(resolved.body.items).toEqual([{ id: item.id, name: 'Black beans' }]);
+
+			// delete it
+			expect(
+				(
+					await call(h.itemBarcode.DELETE, {
+						token: accountWrite,
+						method: 'DELETE',
+						params: { ...cidOf(), id: item.id, bcid }
+					})
+				).status
+			).toBe(200);
+			const after = await call(h.itemBarcodes.GET, {
+				token: accountWrite,
+				params: { ...cidOf(), id: item.id }
+			});
+			expect(after.body.barcodes).toEqual([]);
+			const gone = await call(h.collectionBarcode.GET, {
+				token: accountRead,
+				params: { ...cidOf(), code: '4006381333931' }
+			});
+			expect(gone.body.items).toEqual([]);
+		});
+
+		it('a code already on another item is a 409 conflict', async () => {
+			const a = await createItem(ctx.svc, owner, { name: 'Soup A' });
+			const b = await createItem(ctx.svc, owner, { name: 'Soup B' });
+			await call(h.itemBarcodes.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), id: a.id },
+				body: { code: 'DUP-1' }
+			});
+			const dup = await call(h.itemBarcodes.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), id: b.id },
+				body: { code: 'DUP-1' }
+			});
+			expect(dup.status).toBe(409);
+			expect(dup.body.error).toBe('conflict');
+		});
+
+		it('a read key cannot add a code; an invalid code is rejected', async () => {
+			const item = await createItem(ctx.svc, owner, { name: 'Rice' });
+			const ro = await call(h.itemBarcodes.POST, {
+				token: accountRead,
+				method: 'POST',
+				params: { ...cidOf(), id: item.id },
+				body: { code: 'RO-1' }
+			});
+			expect(ro.status).toBe(403);
+			const bad = await call(h.itemBarcodes.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), id: item.id },
+				body: { code: 'has space' }
+			});
+			expect(bad.status).toBe(400);
+		});
+	});
+
+	describe('groups (#3)', () => {
+		const cidOf = () => ({ cid: owner.collectionId });
+
+		it('write key creates, partially PATCHes (daily need untouched), reads back, deletes', async () => {
+			const water = await createItem(ctx.svc, owner, {
+				name: 'Water jug',
+				quantity: '42',
+				unit: 'gal'
+			});
+			const created = await call(h.groups.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: cidOf(),
+				body: {
+					name: 'Drinking water',
+					display_unit: 'gal',
+					membership: 'manual',
+					target_amount: 90,
+					daily_need: 3
+				}
+			});
+			expect(created.status).toBe(201);
+			const gid = created.body.group.id as string;
+			expect(created.body.group).toMatchObject({
+				name: 'Drinking water',
+				display_unit: 'gal',
+				target_amount: 90,
+				daily_need: 3
+			});
+
+			// a manual member with a measurable amount
+			const addMem = await call(h.groupMembers.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: { ...cidOf(), gid },
+				body: { item_id: water.id }
+			});
+			expect(addMem.status).toBe(201);
+
+			// partial PATCH: change the target from 90 to 21; the daily need stays 3
+			const patched = await call(h.group.PATCH, {
+				token: accountWrite,
+				method: 'PATCH',
+				params: { ...cidOf(), gid },
+				body: { target_amount: 21 }
+			});
+			expect(patched.status).toBe(200);
+			expect(patched.body.group).toMatchObject({
+				name: 'Drinking water',
+				target_amount: 21,
+				daily_need: 3
+			});
+
+			// read the group back: progress and days of supply follow the new target and the untouched need
+			const all = await call(h.groups.GET, { token: accountRead, params: cidOf() });
+			const entry = all.body.groups.find((g: { group: { id: string } }) => g.group.id === gid);
+			expect(entry.total_in_display_unit).toBe(42);
+			expect(entry.progress).toBe(2); // 42 / 21
+			expect(entry.days_of_supply).toBe(14); // 42 / 3
+
+			// remove the member, then delete the group
+			expect(
+				(
+					await call(h.groupMember.DELETE, {
+						token: accountWrite,
+						method: 'DELETE',
+						params: { ...cidOf(), gid, iid: water.id }
+					})
+				).status
+			).toBe(200);
+			expect(
+				(
+					await call(h.group.DELETE, {
+						token: accountWrite,
+						method: 'DELETE',
+						params: { ...cidOf(), gid }
+					})
+				).status
+			).toBe(200);
+			await expect(getGroup(ctx.svc, owner, gid)).rejects.toMatchObject({ code: 'not_found' });
+		});
+
+		it('a read key can GET groups but cannot create or change them', async () => {
+			const roCreate = await call(h.groups.POST, {
+				token: accountRead,
+				method: 'POST',
+				params: cidOf(),
+				body: { name: 'x', display_unit: 'gal', membership: 'manual' }
+			});
+			expect(roCreate.status).toBe(403);
+			const g = await createGroup(ctx.svc, owner, {
+				name: 'ro group',
+				display_unit: 'gal',
+				membership: 'manual'
+			});
+			const roPatch = await call(h.group.PATCH, {
+				token: accountRead,
+				method: 'PATCH',
+				params: { ...cidOf(), gid: g.id },
+				body: { target_amount: 5 }
+			});
+			expect(roPatch.status).toBe(403);
+			expect((await call(h.groups.GET, { token: accountRead, params: cidOf() })).status).toBe(200);
+		});
+
+		it('rejects a zero or negative target, leaving the stored value unchanged', async () => {
+			const g = await createGroup(ctx.svc, owner, {
+				name: 'valid group',
+				display_unit: 'gal',
+				membership: 'manual',
+				target_amount: 10
+			});
+			const zero = await call(h.group.PATCH, {
+				token: accountWrite,
+				method: 'PATCH',
+				params: { ...cidOf(), gid: g.id },
+				body: { target_amount: 0 }
+			});
+			expect(zero.status).toBe(400);
+			const neg = await call(h.groups.POST, {
+				token: accountWrite,
+				method: 'POST',
+				params: cidOf(),
+				body: { name: 'bad', display_unit: 'gal', membership: 'manual', target_amount: -5 }
+			});
+			expect(neg.status).toBe(400);
+			expect((await getGroup(ctx.svc, owner, g.id)).target_amount).toBe(10);
 		});
 	});
 });
