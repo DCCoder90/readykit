@@ -580,3 +580,23 @@ Choices made where [the design plan](design-plan.md) is silent or ambiguous, eac
   optional, for kits built to a standard; "Save contents as template" builds one from a kit
   (refusing names that would match each other). The items list gains a bulk "Move to" a location
   or kit, each move like a single one (history, no kit inside itself), all or nothing.
+- **D-111 · Camera capture for attachments (issue #1).** "Take photo" opens an in-app viewfinder
+  (getUserMedia in a modal dialog, rear camera preferred) where each shutter press makes a JPEG
+  that goes through the usual `prepareUpload` and attachments endpoint, so no server change and
+  the chosen Type applies. Shots are queued and uploaded in order while the camera stays open; the
+  list refreshes when the queue empties. The camera stops when the dialog closes. Where
+  getUserMedia is missing (plain HTTP) or refused, the button becomes a file input with
+  `capture="environment"`, which opens the phone's camera app. `capture` sits only on that
+  dedicated input, never on "Add photos or files": there it would hide the photo library (#4).
+  No phone/desktop detection: a laptop with a webcam gets the viewfinder too, and the file
+  picker is unchanged.
+- **D-112 · Past inspections and the inspection page (issue #5).** The Inspections page gains a
+  Past tab (`?tab=past`, newest first by date performed then by time recorded, keyset-paged).
+  `/c/{cid}/inspections/{iid}` shows the inspection in full; the inspect forms redirect there
+  with `?saved=1`, which keeps the old "Inspection saved" confirmation. The page still opens when
+  the item or point is in the trash (with a note), since a recorded inspection is history; the
+  Past list leaves those out, like every other list. Item History `inspect` entries now carry
+  `inspection_id` and link to the page. Migration 0006 (and the matching backup upgrade) fills
+  the id into older entries: same collection and item, same date, result, notes and recount,
+  recorded at most a minute before the entry, preferring the same point name; each inspection is
+  linked once, and an entry without such a match stays unlinked.

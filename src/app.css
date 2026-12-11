@@ -481,6 +481,34 @@ details > summary {
 	margin: 0;
 }
 
+/* a row of links that switch a page's view (?tab=, ?days=); the current one has aria-current */
+.segmented {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	flex-wrap: wrap;
+	margin-bottom: 1rem;
+}
+.segmented .seg {
+	padding: 0.3rem 0.7rem;
+	border-radius: 99px;
+	border: 1px solid var(--border);
+	background: var(--surface);
+	color: var(--text);
+	text-decoration: none;
+	font-size: 0.85rem;
+	min-height: 32px;
+	display: inline-flex;
+	align-items: center;
+}
+.segmented .seg[aria-current='true'],
+.segmented .seg[aria-current='page'] {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-text);
+	font-weight: 600;
+}
+
 .offline-banner {
 	position: sticky;
 	top: 0;

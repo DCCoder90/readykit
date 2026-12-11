@@ -186,9 +186,9 @@ request's URL from the `Host` header and uses the `X-Forwarded-Proto` header for
 `http` when there is none. That is what makes a bare `docker run -p 3000:3000` work over plain HTTP
 (D-90). Reminders then link to `http://localhost:3000`, and the admin page warns about it.
 
-HTTPS matters beyond security: the offline mode (service worker) and the camera barcode scanner
-only work on HTTPS or `localhost`, and a service worker does not start with an untrusted
-certificate.
+HTTPS matters beyond security: the offline mode (service worker), the camera barcode scanner and
+the in-app camera for photos only work on HTTPS or `localhost`, and a service worker does not start
+with an untrusted certificate. Without HTTPS, **Take photo** falls back to the phone's camera app.
 
 Proxy settings to check:
 

@@ -31,6 +31,6 @@ export const actions: Actions = {
 			values
 		);
 		if (!r.ok) return r.failure;
-		redirect(303, `/c/${access.collectionId}/inspections/${r.value.inspection.id}`);
+		redirect(303, `/c/${access.collectionId}/inspections/${r.value.inspection.id}?saved=1`);
 	}
 };

@@ -65,11 +65,19 @@ test('the theme toggle in the top bar persists', async ({ page }) => {
 	await signUp(page, 'Toggle User');
 	await createCollection(page, 'Toggle home');
 	await page.emulateMedia({ colorScheme: 'light' });
-	await page.getByRole('button', { name: 'Toggle colour scheme' }).click();
+	// the toggle repaints at once and saves in the background: wait for the save before reloading
+	const toggle = async () => {
+		const saved = page.waitForResponse(
+			(r) => r.url().includes('/settings/appearance') && r.request().method() === 'POST'
+		);
+		await page.getByRole('button', { name: 'Toggle colour scheme' }).click();
+		await saved;
+	};
+	await toggle();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-	await page.getByRole('button', { name: 'Toggle colour scheme' }).click();
+	await toggle();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

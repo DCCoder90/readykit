@@ -10,7 +10,12 @@
 
 <main class="page">
 	<h1>{m.history_title()}</h1>
-	<HistoryList entries={data.entries} timezone={data.collection.timezone} showEntity />
+	<HistoryList
+		entries={data.entries}
+		timezone={data.collection.timezone}
+		showEntity
+		base="/c/{data.collection.id}"
+	/>
 	{#if data.next}<p>
 			<a href="?before={encodeURIComponent(data.next)}">{m.history_older()}</a>
 		</p>{/if}
