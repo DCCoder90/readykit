@@ -266,6 +266,33 @@ export function openApiDocument(): Schema {
 						quantity_counted: decimal
 					},
 					['result']
+				),
+				BarcodeInput: obj(
+					{
+						code: {
+							...text,
+							description: 'printable text, no spaces (UPC/EAN digits, Code 128, QR text)'
+						},
+						symbology: { ...text, description: 'optional label for the code type, e.g. ean13' }
+					},
+					['code']
+				),
+				GroupInput: obj(
+					{
+						name: text,
+						description: text,
+						display_unit: { ...text, description: 'a unit code, e.g. gal, L, ea' },
+						membership: { type: 'string', enum: ['manual', 'rule'] },
+						rule: {
+							type: 'object',
+							description:
+								'rule groups only: { mode: "all"|"any", conditions: [{ field: "tag"|"category"|"name", negate, value }] }'
+						},
+						target_amount: { ...decimal, description: 'more than 0' },
+						daily_need: { ...decimal, description: 'more than 0' },
+						pinned: { type: 'boolean' }
+					},
+					['name', 'display_unit', 'membership']
 				)
 			},
 			responses: {
@@ -283,6 +310,10 @@ export function openApiDocument(): Schema {
 				},
 				E404: {
 					description: 'Not found in this collection',
+					content: { 'application/json': { schema: ref('Error') } }
+				},
+				E409: {
+					description: 'Conflict (e.g. the code is already on another item in the collection)',
 					content: { 'application/json': { schema: ref('Error') } }
 				}
 			}
@@ -330,13 +361,19 @@ const itemsQuery = [
 	query('limit', '1–1000, default 200', { type: 'integer' })
 ];
 
-const write = (summary: string, input: Schema | null, params: string[], status = '200'): Op => ({
+const write = (
+	summary: string,
+	input: Schema | null,
+	params: string[],
+	status = '200',
+	extra: number[] = []
+): Op => ({
 	summary,
 	parameters: params.map(pathParam),
 	...(input ? { requestBody: body(input) } : {}),
 	responses: {
 		...ok(summary, { type: 'object' }, status),
-		...errors(400, 401, 403, ...(params.length ? [404] : []))
+		...errors(400, 401, 403, ...(params.length ? [404] : []), ...extra)
 	}
 });
 const read = (summary: string, params: string[] = [], extra: unknown[] = []): Op => ({
@@ -419,6 +456,16 @@ function collectionOps(): Record<string, Record<string, Op>> {
 				'201'
 			)
 		},
+		'/items/{id}/barcodes': {
+			get: read("The item's barcodes", ['id']),
+			post: write('Attach a barcode to an item', ref('BarcodeInput'), ['id'], '201', [409])
+		},
+		'/items/{id}/barcodes/{bcid}': {
+			delete: write('Remove a barcode from an item', null, ['id', 'bcid'])
+		},
+		'/barcodes/{code}': {
+			get: read('Resolve a scanned code to the live item(s) carrying it', ['code'])
+		},
 		'/locations': {
 			get: read('Location tree'),
 			post: write('Create a location', ref('LocationInput'), [], '201')
@@ -460,7 +507,25 @@ function collectionOps(): Record<string, Record<string, Op>> {
 			)
 		},
 		'/kits': { get: read('Kits with status') },
-		'/groups': { get: read('Groups with totals') },
+		'/groups': {
+			get: read('Groups with totals'),
+			post: write('Create a group', ref('GroupInput'), [], '201')
+		},
+		'/groups/{gid}': {
+			patch: write('Update a group' + patchNote, ref('GroupInput'), ['gid']),
+			delete: write('Move a group to the trash', null, ['gid'])
+		},
+		'/groups/{gid}/members': {
+			post: write(
+				'Add a manual member to a group',
+				obj({ item_id: text }, ['item_id']),
+				['gid'],
+				'201'
+			)
+		},
+		'/groups/{gid}/members/{iid}': {
+			delete: write('Remove a manual member from a group', null, ['gid', 'iid'])
+		},
 		'/upcoming': {
 			get: read('Overdue and due soon, expiring, rotate soon, restock, kits, first tests')
 		},

@@ -119,6 +119,15 @@ needs a `write` key and the editor or owner role.
 | GET    | `/points/{pid}/inspections` | The point's inspections, newest first (`limit`, default 50, at most 500).                                                                                       |
 | POST   | `/points/{pid}/inspections` | Record an inspection (`201`): `result` (`ok`, `attention`, `failed`), `performed_on`, `notes`, `quantity_counted`. The response has the point's new `next_due`. |
 
+### Barcodes
+
+| Method | Path                          | Does                                                                                                                                                               |
+| ------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/items/{id}/barcodes`        | The codes on an item.                                                                                                                                              |
+| POST   | `/items/{id}/barcodes`        | Attach a code (`201`): `{ "code": "…", "symbology": "…" }` (`symbology` optional). A code belongs to one live item per collection; a clash returns `409 conflict`. |
+| DELETE | `/items/{id}/barcodes/{bcid}` | Remove a code (a hard delete; the change history keeps it).                                                                                                        |
+| GET    | `/barcodes/{code}`            | Resolve a scanned code to the live item(s) in the collection carrying it (`{ items: [{ id, name }] }`).                                                            |
+
 ### Locations, categories and tags
 
 | Method | Path                               | Does                                                                                           |
@@ -135,16 +144,21 @@ needs a `write` key and the editor or owner role.
 
 ### Shopping list and overview
 
-| Method | Path              | Does                                                                                                                            |
-| ------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/shopping`       | The shopping list (`status`: `open`, `bought` or `dismissed`; default all).                                                     |
-| POST   | `/shopping`       | Add an entry (`201`): `text`, optional `quantity`, `item_id`, `reason`.                                                         |
-| PATCH  | `/shopping/{sid}` | `{ "status": "bought" }` (or `dismissed`, or `open` again).                                                                     |
-| GET    | `/kits`           | Every kit with its status (`ok`, `due`, `incomplete`, `expired`).                                                               |
-| GET    | `/groups`         | Every group with its totals, target progress and days of supply.                                                                |
-| GET    | `/upcoming`       | What needs attention: overdue, due soon, expiring, rotate soon, restock, needs first test, kits.                                |
-| GET    | `/stats`          | Collection metrics. Query: `days` (usage window, default 30), `horizon` (expiry horizon), `include` (comma-separated sections). |
-| POST   | `/import`         | Bulk create and update items. See [Import](#import).                                                                            |
+| Method | Path                          | Does                                                                                                                                      |
+| ------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/shopping`                   | The shopping list (`status`: `open`, `bought` or `dismissed`; default all).                                                               |
+| POST   | `/shopping`                   | Add an entry (`201`): `text`, optional `quantity`, `item_id`, `reason`.                                                                   |
+| PATCH  | `/shopping/{sid}`             | `{ "status": "bought" }` (or `dismissed`, or `open` again).                                                                               |
+| GET    | `/kits`                       | Every kit with its status (`ok`, `due`, `incomplete`, `expired`).                                                                         |
+| GET    | `/groups`                     | Every group with its totals, target progress and days of supply.                                                                          |
+| POST   | `/groups`                     | Create a group (`201`): `name`, `display_unit`, `membership` (`manual`/`rule`), optional `rule`, `target_amount`, `daily_need`, `pinned`. |
+| PATCH  | `/groups/{gid}`               | Change the fields sent (e.g. `target_amount`, `daily_need`, `name`, `display_unit`, `rule`). Zero or negative amounts are rejected.       |
+| DELETE | `/groups/{gid}`               | Move a group to the trash.                                                                                                                |
+| POST   | `/groups/{gid}/members`       | Add a manual member (`201`): `{ "item_id": "…" }` (rule groups take members from their rule).                                             |
+| DELETE | `/groups/{gid}/members/{iid}` | Remove a manual member.                                                                                                                   |
+| GET    | `/upcoming`                   | What needs attention: overdue, due soon, expiring, rotate soon, restock, needs first test, kits.                                          |
+| GET    | `/stats`                      | Collection metrics. Query: `days` (usage window, default 30), `horizon` (expiry horizon), `include` (comma-separated sections).           |
+| POST   | `/import`                     | Bulk create and update items. See [Import](#import).                                                                                      |
 
 The OpenAPI document has the full request and response schemas.
 
