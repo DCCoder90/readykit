@@ -321,6 +321,7 @@ export async function recordInspection(
 		await recomputeDue(s, point.id);
 		const after = await getPoint(s, access, point.id);
 		await recordHistory(s, access, 'item', item.id, 'inspect', null, {
+			inspection_id: inspection.id,
 			point: point.name,
 			result: inspection.result,
 			performed_on: inspection.performed_on,
@@ -368,6 +369,117 @@ export async function getInspection(svc: Svc, access: Access, id: string): Promi
 		.executeTakeFirst();
 	if (!x) throw new AppError('not_found', 'inspection not found');
 	return x;
+}
+
+/** One row of the collection-wide list of recorded inspections. */
+export interface PastInspection extends InspectionView {
+	item_name: string;
+	point_name: string;
+}
+
+/** Opaque paging cursor for {@link listCollectionInspections}: the last row's sort key. */
+export function inspectionCursor(x: Pick<Inspection, 'performed_on' | 'created_at' | 'id'>) {
+	return `${x.performed_on}|${x.created_at}|${x.id}`;
+}
+
+/**
+ * Recorded inspections across the collection, newest first (by date performed, then by when they
+ * were recorded). Inspections of a trashed item or point are left out, as everywhere else.
+ * `before` is a cursor from {@link inspectionCursor}.
+ */
+export async function listCollectionInspections(
+	svc: Svc,
+	access: Access,
+	opts: { before?: string; limit?: number } = {}
+): Promise<PastInspection[]> {
+	assertRead(access);
+	let q = svc.db
+		.selectFrom('inspections as x')
+		.innerJoin('items as i', 'i.id', 'x.item_id')
+		.innerJoin('inspection_points as p', 'p.id', 'x.point_id')
+		.leftJoin('users as u', 'u.id', 'x.performed_by')
+		.selectAll('x')
+		.select(['u.name as performed_by_name', 'i.name as item_name', 'p.name as point_name'])
+		.where('x.collection_id', '=', access.collectionId)
+		.where('x.deleted_at', 'is', null)
+		.where('i.deleted_at', 'is', null)
+		.where('p.deleted_at', 'is', null);
+	const parts = opts.before?.split('|');
+	if (parts?.length === 3) {
+		const [on, at, id] = parts;
+		q = q.where((eb) =>
+			eb.or([
+				eb('x.performed_on', '<', on),
+				eb.and([eb('x.performed_on', '=', on), eb('x.created_at', '<', at)]),
+				eb.and([eb('x.performed_on', '=', on), eb('x.created_at', '=', at), eb('x.id', '<', id)])
+			])
+		);
+	}
+	return q
+		.orderBy('x.performed_on', 'desc')
+		.orderBy('x.created_at', 'desc')
+		.orderBy('x.id', 'desc')
+		.limit(opts.limit ?? 100)
+		.execute();
+}
+
+/** Everything the inspection page shows about one recorded inspection. */
+export interface InspectionDetail {
+	inspection: InspectionView;
+	item: { id: string; name: string; unit: string; deleted: boolean };
+	point: { id: string; name: string; next_due: string | null; deleted: boolean };
+}
+
+/**
+ * One recorded inspection with its item, point and performer. Unlike {@link getPoint} this still
+ * answers when the item or point is in the trash (flagged `deleted`), so a link to a past
+ * inspection keeps working until the trash is emptied.
+ */
+export async function getInspectionDetail(
+	svc: Svc,
+	access: Access,
+	id: string
+): Promise<InspectionDetail> {
+	assertRead(access);
+	const r = await svc.db
+		.selectFrom('inspections as x')
+		.innerJoin('items as i', 'i.id', 'x.item_id')
+		.innerJoin('inspection_points as p', 'p.id', 'x.point_id')
+		.leftJoin('users as u', 'u.id', 'x.performed_by')
+		.selectAll('x')
+		.select([
+			'u.name as performed_by_name',
+			'i.name as item_name',
+			'i.unit as item_unit',
+			'i.deleted_at as item_deleted_at',
+			'p.name as point_name',
+			'p.next_due as point_next_due',
+			'p.deleted_at as point_deleted_at'
+		])
+		.where('x.id', '=', id)
+		.where('x.collection_id', '=', access.collectionId)
+		.where('x.deleted_at', 'is', null)
+		.executeTakeFirst();
+	if (!r) throw new AppError('not_found', 'inspection not found');
+	const {
+		item_name,
+		item_unit,
+		item_deleted_at,
+		point_name,
+		point_next_due,
+		point_deleted_at,
+		...inspection
+	} = r;
+	return {
+		inspection,
+		item: { id: r.item_id, name: item_name, unit: item_unit, deleted: item_deleted_at !== null },
+		point: {
+			id: r.point_id,
+			name: point_name,
+			next_due: point_next_due,
+			deleted: point_deleted_at !== null || item_deleted_at !== null
+		}
+	};
 }
 
 /** Name of the unscheduled point that on-demand "General check" inspections go to (D-106). */

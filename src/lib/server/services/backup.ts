@@ -25,6 +25,7 @@ import type { DB } from '../db/schema.ts';
 import { AppError } from '../errors.ts';
 import { assertKey } from '../storage/index.ts';
 import { nowIso, tx, type Svc } from './context.ts';
+import { linkHistoryRows } from './inspection-history-link.ts';
 import { reindexAll } from './search.ts';
 
 export const BACKUP_FORMAT = 'readykit-backup';
@@ -154,7 +155,12 @@ export const BACKUP_UPGRADES: Record<string, Upgrader> = {
 		};
 	},
 	// api_tokens.collection_id became nullable: existing rows keep their collection
-	'0005_account_tokens': (t) => t
+	'0005_account_tokens': (t) => t,
+	// history inspect entries gain inspection_id: the same links as the migration
+	'0006_history_inspection_ids': (t) => ({
+		...t,
+		history: linkHistoryRows(t.history, t.inspections, t.inspection_points)
+	})
 };
 
 /** Rows of a backup made at `from`, brought forward to the current schema. */

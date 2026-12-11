@@ -45,7 +45,7 @@
 		<ol class="list" data-testid="inspections">
 			{#each data.inspections as x (x.id)}
 				<li>
-					<div class="row spread">
+					<a class="row spread open" href="{base}/inspections/{x.id}" data-testid="open-inspection">
 						<strong>
 							<span
 								class="badge {x.result === 'ok' ? 'ok' : x.result === 'failed' ? 'overdue' : 'due'}"
@@ -53,8 +53,8 @@
 								{resultText(x.result)}
 							</span>
 						</strong>
-						<span class="small muted">{fmtDate(x.performed_on)}</span>
-					</div>
+						<span class="small">{fmtDate(x.performed_on)}</span>
+					</a>
 					{#if x.performed_by_name}<div class="small muted">
 							{m.history_by({ name: x.performed_by_name })}
 						</div>{/if}
@@ -100,6 +100,15 @@
 </main>
 
 <style>
+	a.open {
+		color: inherit;
+		text-decoration: none;
+		min-height: 32px;
+	}
+	a.open:hover .small,
+	a.open:focus-visible .small {
+		text-decoration: underline;
+	}
 	.thumb {
 		width: 56px;
 		height: 56px;

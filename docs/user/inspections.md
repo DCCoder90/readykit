@@ -37,8 +37,10 @@ inspection point**.
 - "Due soon" uses the collection's **Due-soon window (days)**, set by the owner in **Collection
   settings** (14 days unless changed). The same window decides what counts as "expiring soon".
 
-The **Inspections** page (in the Plan section) lists every scheduled point, soonest first, and the
-items **Waiting for a first test**.
+The **Inspections** page (in the Plan section) has two tabs. **Scheduled** lists every scheduled
+point, soonest first, and the items **Waiting for a first test**. **Past** lists every recorded
+inspection in the collection, newest first, with its date, item, point, result and who did it;
+choose one to open it (see [Inspection history](#inspection-history)).
 
 ## Inspect an item
 
@@ -58,7 +60,8 @@ something: on schedule, early, or just because you happened to look.
 7. Choose **Save inspection**.
 
 The **Inspection saved** screen shows the new next due date. You can add photos there right away
-(for example of a gauge reading) under **Photos and files**. Choose **Done** when finished.
+(for example of a gauge reading) under **Photos and files**, with **Take photo** if you want to use
+the camera. Choose **Done** when finished.
 
 ### Rules that matter
 
@@ -88,7 +91,12 @@ An inspection is a good moment to count what is there.
 
 Open an inspection point to see its **Inspection history**: each inspection with its date, who did
 it, the result, any recount ("Counted …") and notes. Inspections also appear in the item's
-**History**.
+**History** and on the **Past** tab of the **Inspections** page.
+
+Choose an inspection in any of these places (on a point, its result and date) to open it on its own
+page: the item and point, the date, the result, who did it, the recount if one was made, the notes in
+full, the point's next due date, and its photos and files. You can add more photos there. An
+inspection whose item is in the trash still opens, with a note saying so.
 
 Due and overdue checks show up on the dashboard, on the kit they belong to (as **Due
 inspections**), in your [calendar feed and reminder digests](reminders.md), and in the items list

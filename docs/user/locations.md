@@ -26,7 +26,8 @@ A location page shows:
 - **Totals here**: everything in this location and the ones inside it, kit contents included,
   added up by unit (for example litres of water, number of batteries). Retired items and kits
   themselves are not counted.
-- **Photos and files**: pictures of the shelf, a floor plan, and so on.
+- **Photos and files**: pictures of the shelf, a floor plan, and so on. **Take photo** uses the
+  camera without leaving readykit (see [Photos and files](items.md#photos-and-files)).
 - The location's QR label (see [QR labels](#qr-labels)).
 
 ## Move things around

@@ -166,7 +166,7 @@
 		</div>
 	</div>
 	{#if s?.usage}
-		<div class="period" role="group" aria-label={m.dash_period()}>
+		<div class="period segmented" role="group" aria-label={m.dash_period()}>
 			<span class="small muted" aria-hidden="true">{m.dash_period()}</span>
 			{#each PERIODS as p (p.days)}
 				<a
@@ -573,33 +573,8 @@
 		align-items: center;
 		gap: 0.4rem;
 	}
-	.period {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		flex-wrap: wrap;
-		margin-bottom: 1rem;
-	}
 	.period > span {
 		margin-right: 0.35rem;
-	}
-	.period .seg {
-		padding: 0.3rem 0.7rem;
-		border-radius: 99px;
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text);
-		text-decoration: none;
-		font-size: 0.85rem;
-		min-height: 32px;
-		display: inline-flex;
-		align-items: center;
-	}
-	.period .seg[aria-current='true'] {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--accent-text);
-		font-weight: 600;
 	}
 
 	/* the grid adapts to the space the page has (the sidebar takes some), not the viewport */

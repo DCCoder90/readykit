@@ -12,8 +12,11 @@ import {
 	deletePoint,
 	freshNextDue,
 	generalPoint,
+	getInspectionDetail,
 	getPoint,
+	inspectionCursor,
 	inspectItem,
+	listCollectionInspections,
 	listInspections,
 	listPoints,
 	recordInspection,
@@ -465,5 +468,126 @@ describe('review fixes', () => {
 			next_due: r.point.next_due
 		});
 		await assertConsistent(ctx);
+	});
+});
+
+describe('past inspections across the collection', () => {
+	let ctx: TestCtx;
+	let access: Access;
+	beforeAll(async () => {
+		ctx = await createTestCtx();
+		({ access } = await ownerWithCollection(ctx.svc));
+	});
+	afterAll(async () => ctx.destroy());
+
+	it('lists recorded inspections newest first with item, point and performer', async () => {
+		const tank = await createItem(ctx.svc, access, { name: 'Water tank' });
+		const radio = await createItem(ctx.svc, access, { name: 'Radio' });
+		const leak = await createPoint(ctx.svc, access, tank.id, { name: 'Leak check' });
+		const batt = await createPoint(ctx.svc, access, radio.id, { name: 'Battery' });
+		const a = await recordInspection(ctx.svc, access, leak.id, {
+			result: 'ok',
+			performed_on: '2026-06-01'
+		});
+		const b = await recordInspection(ctx.svc, access, batt.id, {
+			result: 'failed',
+			performed_on: '2026-06-10',
+			notes: 'corroded'
+		});
+		ctx.clock.now = new Date(ctx.clock.now.getTime() + 1000);
+		const c = await recordInspection(ctx.svc, access, leak.id, {
+			result: 'attention',
+			performed_on: '2026-06-10'
+		});
+		const list = await listCollectionInspections(ctx.svc, access);
+		expect(list.map((x) => x.id)).toEqual([c.inspection.id, b.inspection.id, a.inspection.id]);
+		expect(list[1]).toMatchObject({
+			item_name: 'Radio',
+			point_name: 'Battery',
+			result: 'failed',
+			notes: 'corroded',
+			performed_by_name: expect.any(String) as string
+		});
+
+		// paging: each page continues after the previous page's last row
+		const first = await listCollectionInspections(ctx.svc, access, { limit: 2 });
+		const rest = await listCollectionInspections(ctx.svc, access, {
+			limit: 2,
+			before: inspectionCursor(first[1])
+		});
+		expect([...first, ...rest].map((x) => x.id)).toEqual(list.map((x) => x.id));
+
+		// viewers can read; other collections see nothing
+		const viewer = await memberAccess(ctx.svc, access.collectionId, 'viewer');
+		expect(await listCollectionInspections(ctx.svc, viewer)).toHaveLength(3);
+		const other = await ownerWithCollection(ctx.svc);
+		expect(await listCollectionInspections(ctx.svc, other.access)).toHaveLength(0);
+
+		// a trashed item or point takes its inspections out of the list
+		await deleteItem(ctx.svc, access, radio.id);
+		await deletePoint(ctx.svc, access, leak.id);
+		expect(await listCollectionInspections(ctx.svc, access)).toHaveLength(0);
+	});
+
+	it('one inspection in full, even when its item is in the trash', async () => {
+		const item = await createItem(ctx.svc, access, { name: 'Pump', unit: 'pcs' });
+		const p = await createPoint(ctx.svc, access, item.id, {
+			name: 'Prime',
+			interval_value: '1',
+			interval_unit: 'months'
+		});
+		const r = await recordInspection(ctx.svc, access, p.id, {
+			result: 'attention',
+			notes: 'gauge 40 psi\norder a seal',
+			quantity_counted: '2'
+		});
+		const d = await getInspectionDetail(ctx.svc, access, r.inspection.id);
+		expect(d.inspection).toMatchObject({
+			id: r.inspection.id,
+			notes: 'gauge 40 psi\norder a seal',
+			quantity_counted: 2,
+			performed_by_name: expect.any(String) as string
+		});
+		expect(d.item).toEqual({ id: item.id, name: 'Pump', unit: 'pcs', deleted: false });
+		expect(d.point).toEqual({
+			id: p.id,
+			name: 'Prime',
+			next_due: r.point.next_due,
+			deleted: false
+		});
+
+		await deleteItem(ctx.svc, access, item.id);
+		const gone = await getInspectionDetail(ctx.svc, access, r.inspection.id);
+		expect(gone.item.deleted).toBe(true);
+		expect(gone.point.deleted).toBe(true);
+
+		const viewer = await memberAccess(ctx.svc, access.collectionId, 'viewer');
+		await expect(getInspectionDetail(ctx.svc, viewer, r.inspection.id)).resolves.toBeTruthy();
+		const other = await ownerWithCollection(ctx.svc);
+		await expect(getInspectionDetail(ctx.svc, other.access, r.inspection.id)).rejects.toMatchObject(
+			{ code: 'not_found' }
+		);
+		await expect(getInspectionDetail(ctx.svc, access, 'nope')).rejects.toMatchObject({
+			code: 'not_found'
+		});
+	});
+
+	it('an inspection with nothing extra recorded', async () => {
+		const item = await createItem(ctx.svc, access, { name: 'Ladder' });
+		const p = await createPoint(ctx.svc, access, item.id, { name: 'Look' });
+		const r = await recordInspection(ctx.svc, access, p.id, { result: 'ok' });
+		const d = await getInspectionDetail(ctx.svc, access, r.inspection.id);
+		expect(d.inspection).toMatchObject({ notes: null, quantity_counted: null });
+		expect(d.point.next_due).toBeNull();
+	});
+
+	it("the item's History entry names the inspection it records", async () => {
+		const item = await createItem(ctx.svc, access, { name: 'Lamp' });
+		const p = await createPoint(ctx.svc, access, item.id, { name: 'Bulb' });
+		const r = await recordInspection(ctx.svc, access, p.id, { result: 'ok' });
+		const h = await listHistory(ctx.svc, access, { entityId: item.id });
+		expect(h.find((e) => e.action === 'inspect')?.after).toMatchObject({
+			inspection_id: r.inspection.id
+		});
 	});
 });

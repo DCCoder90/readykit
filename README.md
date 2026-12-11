@@ -42,7 +42,8 @@ offline.
   what's short or expired. Set every minimum from today's counts in one click. →
   [Kits](docs/user/kits.md)
 - **Inspections:** recurring checks ("press test", "check the pressure gauge") with due dates,
-  results, photos and history. → [Inspections](docs/user/inspections.md)
+  results, notes, photos, and a history of past inspections you can open and read.
+  → [Inspections](docs/user/inspections.md)
 - **Use, rotation and restocking:** record what you use, get rotation suggestions before things
   expire, and keep a shopping list that fills itself from minimums. →
   [Using and restocking](docs/user/using-and-restocking.md)

@@ -56,7 +56,7 @@ test('inspection point: due on the dashboard, inspect flow, next due, photo, his
 	await expect(page.getByTestId('item-qty')).toHaveText('1 ea');
 	await expect(page.getByTestId('points')).not.toContainText('Due today');
 	await expect(page.getByTestId('inspect-summary').first()).toContainText('Test alarm · OK');
-	await page.getByRole('link', { name: 'Test alarm' }).click();
+	await page.getByRole('link', { name: 'Test alarm', exact: true }).click();
 	const history = page.getByTestId('inspections');
 	await expect(history).toContainText('OK');
 	await expect(history).toContainText('Counted 1 ea');
@@ -122,4 +122,78 @@ test('expired and expiring batches appear on the dashboard', async ({ page }) =>
 	await go(page, `/c/${cid}`);
 	await expect(page.getByTestId('dash-expiring')).toContainText('Canned soup · 6 ea');
 	await expect(page.getByTestId('dash-expiring')).toContainText('Expired');
+});
+
+test('past inspections: listed newest first, opened in full from the list, the point and History', async ({
+	page
+}) => {
+	await signUp(page, 'Inspector');
+	const cid = await createCollection(page, 'Past');
+	await go(page, `/c/${cid}/items/new`);
+	await page.getByLabel('Name').fill('Generator');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Generator');
+	const itemUrl = page.url();
+	await page.getByText('Add inspection point', { exact: true }).first().click();
+	const form = page.locator('form[action="?/addPoint"]');
+	await form.getByLabel('Name').fill('Run test');
+	await form.getByRole('button', { name: 'Add inspection point' }).click();
+	await expect(page.getByTestId('points')).toContainText('Run test');
+
+	const inspect = async (result: string, notes?: string, date?: string) => {
+		await go(page, itemUrl);
+		await page.getByTestId('points').getByRole('link', { name: 'Inspect' }).click();
+		await page.getByLabel(result, { exact: true }).check();
+		if (date) await page.getByLabel('Date').fill(date);
+		if (notes) await page.getByLabel('Notes').fill(notes);
+		await page.getByRole('button', { name: 'Save inspection' }).click();
+		// recording still lands on the confirmation
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inspection saved');
+		await expect(page.getByTestId('next-due')).toBeVisible();
+		await expect(page.getByLabel('Add photos or files')).toBeVisible();
+	};
+	await inspect('OK', undefined, '2026-01-02');
+	await inspect('Needs attention', 'oil low\nadd 0.5 l before winter');
+
+	// Past tab: newest first, with item, point, result and performer
+	await go(page, `/c/${cid}/inspections`);
+	await expect(page.getByTestId('inspection-points')).toBeVisible();
+	await page.getByRole('link', { name: 'Past', exact: true }).click();
+	const past = page.getByTestId('past-inspections');
+	const rows = past.getByRole('listitem');
+	await expect(rows).toHaveCount(2);
+	await expect(rows.nth(0)).toContainText('Generator · Run test');
+	await expect(rows.nth(0)).toContainText('Needs attention');
+	await expect(rows.nth(0)).toContainText('by Inspector');
+	await expect(rows.nth(1)).toContainText('OK');
+
+	// the full view: notes kept as written
+	await rows.nth(0).getByRole('link').click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inspection · Run test');
+	const view = page.getByTestId('inspection');
+	await expect(view).toContainText('Generator');
+	await expect(view).toContainText('Needs attention');
+	await expect(view).toContainText('Inspector');
+	await expect(page.getByTestId('notes')).toHaveText('oil low\nadd 0.5 l before winter');
+	await expect(page.getByTestId('recount')).toHaveCount(0);
+	const viewUrl = page.url();
+
+	// an inspection with no notes, recount or photos opens cleanly
+	await go(page, `/c/${cid}/inspections?tab=past`);
+	await page.getByTestId('past-inspections').getByRole('listitem').nth(1).getByRole('link').click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Inspection · Run test');
+	await expect(page.getByTestId('result')).toHaveText('OK');
+	await expect(page.getByTestId('notes')).toHaveCount(0);
+
+	// from the point page's inspection history
+	await go(page, itemUrl);
+	await page.getByRole('link', { name: 'Run test', exact: true }).click();
+	await page.getByTestId('open-inspection').first().click();
+	await expect(page).toHaveURL(viewUrl);
+
+	// from the item's History
+	await go(page, itemUrl);
+	await page.getByTestId('inspect-summary').first().getByRole('link').click();
+	await expect(page).toHaveURL(viewUrl);
+	await expect(page.getByTestId('notes')).toContainText('oil low');
 });

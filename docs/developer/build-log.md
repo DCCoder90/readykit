@@ -590,6 +590,26 @@ Decision D-110.
 Gate (both databases): check 0/0 · lint clean · vitest 664 tests in 85 files · coverage (lines)
 94.7% · build · e2e 112 (42 + 42 phone, 13 + 13 desktop, 2 setup).
 
+### 9.14 — Camera capture, past inspections (v0.8.0) ✅
+
+Issues #1 and #5.
+
+| Requirement                                                                               | Where                                                                               | Tested by                                                   |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| "Take photo": in-app viewfinder, several shots in a row, upload queue; `capture` fallback | `components/CameraCapture.svelte`, `components/Attachments.svelte`                  | e2e `camera.e2e.ts` (Chromium fake camera; fallback input)  |
+| Past tab on the Inspections page (newest first, keyset paging)                            | `services/inspections.ts` `listCollectionInspections`, `routes/c/[cid]/inspections` | `integration/inspections.test.ts`, e2e `inspections.e2e.ts` |
+| Inspection page in full; `?saved=1` keeps the confirmation; opens with a trashed item     | `services/inspections.ts` `getInspectionDetail`, `inspections/[iid]`                | `integration/inspections.test.ts`, e2e `inspections.e2e.ts` |
+| Point history and item History link to the inspection                                     | point page, `components/HistoryList.svelte`                                         | e2e `inspections.e2e.ts`                                    |
+| Migration `0006_history_inspection_ids` + backup upgrade link older History entries       | `services/inspection-history-link.ts`, `db/migrations/0006_*`, `services/backup.ts` | `integration/inspection-history-link.test.ts` (both DBs)    |
+| Theme toggle e2e waits for the save before reloading (was flaky)                          | `tests/e2e/desktop/shell.e2e.ts`                                                    | —                                                           |
+| Version 0.8.0                                                                             | `package.json`, `package-lock.json`                                                 | —                                                           |
+
+Decisions D-111, D-112. The 0006 matcher was previewed read-only against a live collection before
+release: every inspect entry linked to exactly one inspection.
+
+Gate (both databases): check 0/0 · lint clean · vitest 704 tests in 88 files · coverage (lines)
+94.8% · build · e2e 118 (45 + 45 phone, 13 + 13 desktop, 2 setup).
+
 ### Phase 9 summary
 
 - 8 sub-phases (9.1–9.8), each committed after a passing gate. Two additive migrations:

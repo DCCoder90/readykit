@@ -397,7 +397,11 @@
 	{/if}
 
 	<h2>{m.history_title()}</h2>
-	<HistoryList entries={data.history} timezone={data.collection.timezone} />
+	<HistoryList
+		entries={data.history}
+		timezone={data.collection.timezone}
+		base="/c/{data.collection.id}"
+	/>
 
 	{#if data.canWrite}
 		<form method="post" action="?/delete" use:enhance class="actions">

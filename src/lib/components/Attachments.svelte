@@ -5,6 +5,7 @@
 	import { errorText } from '#lib/i18n.ts';
 	import { fmtBytes } from '#lib/format.ts';
 	import { prepareUpload } from '#lib/client/image.ts';
+	import CameraCapture from './CameraCapture.svelte';
 
 	interface Att {
 		id: string;
@@ -46,12 +47,10 @@
 					? m.attachment_kind_receipt()
 					: m.attachment_kind_other();
 
-	async function upload(files: FileList | null) {
-		if (!files?.length) return;
-		busy = true;
-		error = null;
+	/** Uploads files one by one; stops at the first refusal and reports it. */
+	async function send(files: File[]): Promise<boolean> {
 		try {
-			for (const original of Array.from(files)) {
+			for (const original of files) {
 				const file = await prepareUpload(original);
 				const fd = new FormData();
 				fd.set('file', file);
@@ -62,14 +61,44 @@
 				if (!res.ok) {
 					const body = (await res.json().catch(() => ({}))) as { error?: string };
 					error = body.error ?? 'internal';
-					break;
+					return false;
 				}
 			}
+			return true;
 		} catch {
 			error = 'internal';
+			return false;
+		}
+	}
+
+	async function upload(files: FileList | File[] | null) {
+		if (!files?.length) return;
+		busy = true;
+		error = null;
+		try {
+			await send(Array.from(files));
 		} finally {
 			busy = false;
 			if (input) input.value = '';
+			await invalidateAll();
+		}
+	}
+
+	// Photos from the camera arrive one shot at a time, possibly faster than they upload: they wait
+	// in a queue that is sent in order, and the list is refreshed once the queue is empty.
+	const queue: File[] = [];
+	let sending = $state(false);
+	function captured(file: File) {
+		queue.push(file);
+		if (!sending) void drain();
+	}
+	async function drain() {
+		sending = true;
+		error = null;
+		try {
+			while (queue.length) if (!(await send(queue.splice(0, 1)))) queue.length = 0;
+		} finally {
+			sending = false;
 			await invalidateAll();
 		}
 	}
@@ -138,6 +167,14 @@
 					<option value="other">{m.attachment_kind_other()}</option>
 				</select>
 			</div>
+			<div class="row">
+				<CameraCapture
+					id={ownerId}
+					onCapture={captured}
+					uploading={sending}
+					error={sending ? null : error}
+				/>
+			</div>
 			<label for="file-{ownerId}">{m.attachment_upload()}</label>
 			<input
 				id="file-{ownerId}"
@@ -148,7 +185,7 @@
 				disabled={busy}
 				onchange={(e) => upload(e.currentTarget.files)}
 			/>
-			{#if busy}<p class="muted" aria-live="polite">{m.attachment_uploading()}</p>{/if}
+			{#if busy || sending}<p class="muted" aria-live="polite">{m.attachment_uploading()}</p>{/if}
 		</div>
 	{/if}
 </section>

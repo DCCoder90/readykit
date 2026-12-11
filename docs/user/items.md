@@ -118,9 +118,14 @@ rename, recolour and delete them.
 
 Every item, location, batch and inspection has a **Photos and files** section.
 
-1. Choose **Add photos or files**.
-2. Pick a **Type**: **Photo**, **Manual**, **Receipt** or **Other**.
-3. Choose the files.
+1. Pick a **Type**: **Photo**, **Manual**, **Receipt** or **Other**.
+2. Choose **Add photos or files** and pick the files, or choose **Take photo** to use the camera.
+
+**Take photo** opens the camera inside readykit. Press **Take photo** for each picture; each one is
+uploaded as you go, so you can photograph a shelf, a tote and its label in a row. Choose **Done** when
+finished. The camera needs HTTPS (or `localhost`) and your permission. Where readykit cannot use it,
+**Take photo** opens your phone's camera app instead and adds the picture when you return.
+**Add photos or files** always offers your photo library and files.
 
 Accepted files are JPEG, PNG, WebP, GIF, PDF and plain text. iPhone photos (HEIC) are converted in
 your browser before upload, and large photos are made smaller. The first photo becomes the **Main

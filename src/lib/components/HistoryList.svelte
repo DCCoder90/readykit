@@ -16,8 +16,15 @@
 	let {
 		entries,
 		timezone,
-		showEntity = false
-	}: { entries: Entry[]; timezone: string; showEntity?: boolean } = $props();
+		showEntity = false,
+		base
+	}: {
+		entries: Entry[];
+		timezone: string;
+		showEntity?: boolean;
+		/** collection path (`/c/{id}`): when given, inspect entries link to their inspection */
+		base?: string;
+	} = $props();
 
 	const IGNORED = new Set(['updated_at', 'created_at']);
 	function changes(e: Entry): [string, unknown, unknown][] {
@@ -53,6 +60,10 @@
 		if (a.next_due) parts.push(m.inspection_next_due({ date: fmtDate(toText(a.next_due)) }));
 		return parts.filter(Boolean).join(' · ');
 	};
+	const inspectionHref = (e: Entry) =>
+		base && typeof e.after?.inspection_id === 'string'
+			? `${base}/inspections/${e.after.inspection_id}`
+			: null;
 	const title = (e: Entry) =>
 		toText(e.after?.name ?? e.before?.name ?? e.after?.filename ?? e.before?.filename);
 </script>
@@ -69,7 +80,9 @@
 					<span class="small muted">{fmtDateTime(e.at, timezone)}</span>
 				</div>
 				{#if e.action === 'inspect'}<div class="small" data-testid="inspect-summary">
-						{inspectSummary(e)}
+						{#if inspectionHref(e)}<a href={inspectionHref(e)}>
+								{inspectSummary(e)}
+							</a>{:else}{inspectSummary(e)}{/if}
 					</div>{/if}
 				{#if e.user_name}<div class="small muted">{m.history_by({ name: e.user_name })}</div>{/if}
 				{#if changes(e).length}
