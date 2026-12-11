@@ -76,5 +76,5 @@ readykit's interface is English today and ready for more languages. To add one, 
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the
-[GNU Affero General Public License v3.0](LICENSE).
+By contributing, you agree that your contributions are licensed under
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0](LICENSE) (CC BY-NC-SA 4.0).

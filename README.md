@@ -9,7 +9,7 @@ what needs checking.**
 
 [![CI](https://github.com/DCCoder90/readykit/actions/workflows/ci.yml/badge.svg)](https://github.com/DCCoder90/readykit/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/package-json/v/DCCoder90/readykit?label=version)](https://github.com/DCCoder90/readykit/blob/main/package.json)
-[![License: AGPL-3.0](https://img.shields.io/github/license/DCCoder90/readykit)](LICENSE)
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE)
 
 [Features](#features) · [Quick start](#quick-start) · [Documentation](#documentation) ·
 [Contributing](#contributing)
@@ -104,8 +104,10 @@ described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-readykit is free software under the [GNU Affero General Public License v3.0](LICENSE). If you run a
-modified version for others over a network, you must offer them its source.
+readykit is licensed under
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0](LICENSE) (CC BY-NC-SA 4.0). Anyone may
+use, copy, share and modify it, as long as it is not for commercial purposes, readykit is credited,
+and modified versions are shared under the same license. Commercial use is not permitted.
 
 ---
 

@@ -78,7 +78,7 @@
 	"engines": {
 		"node": ">=22.17"
 	},
-	"license": "AGPL-3.0-only",
+	"license": "CC-BY-NC-SA-4.0",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/DCCoder90/readykit.git"
